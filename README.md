@@ -92,10 +92,17 @@ Listo: herramientas descargadas y verificadas.
 Doble clic en **`INICIAR.bat`**. Se abre un menú:
 
 ```
+  ANTES DE EMPEZAR:
+   - La PC y el TV Box conectados al MISMO WiFi / router.
+   - Depuracion (ADB) activada en el box.
+   - La IP del box anotada.
+  (Detalles de cada cosa en la opcion 4: guia para tecnicos.)
+
   1. Diagnosticar y optimizar un TV Box (paso a paso, pregunta todo)
   2. Solo diagnostico (no cambia nada)
   3. Herramientas (ver pantalla, control remoto, capturas, estado, instalar APKs...)
   4. Abrir la guia para tecnicos
+  5. Modo manual (abrir la guia para hacerlo a mano, sin script)
 ```
 
 Elegí **1** y escribí la IP (si no la sabés, apretá Enter y el programa busca los boxes en la red). La primera vez **mirá la TV**: va a aparecer el cartel **"¿Permitir depuración USB?"**. Marcá "Permitir siempre" y aceptá con el control.
@@ -165,6 +172,8 @@ Sin `--perfil`, el programa busca solo un perfil que coincida con el box. Si no 
 | 9. Instalar los APK de `apks_para_instalar\` | Instala o actualiza todos juntos. **Sin probar todavía.** |
 | 10. Desactivar la depuración | Para el final del service (ver abajo). **Sin probar todavía.** |
 
+**Atajo:** `VER_PANTALLA_DEL_BOX.bat` abre directo la opción 1 (pide la IP).
+
 **Atajos de scrcpy:** clic = tocar/OK · **clic derecho = Atrás** · **clic con la ruedita = Home** · **`Ctrl+V` pega** lo copiado en la PC (sirve con tildes y ñ) · **arrastrar un `.apk`** a la ventana lo instala · `Alt+O` apaga la pantalla de la TV · para **grabar**, opción 2.
 
 **Teclado de la PC en boxes con GameBox** (lo único confirmado): en el menú de GameBox funcionan `J` = entrar, `K` o `Esc` = volver y las flechas (`Enter`, `Espacio` y `Retroceso` no). **Dentro de los juegos de arcade el teclado no funciona**: hace falta mando o control. Las demás consolas no se probaron con teclado.
@@ -187,6 +196,12 @@ La **animación de resaltado** de FLauncher (el borde brillante animado) redibuj
 Con la depuración por red activada, cualquier PC autorizada de la misma red (y en algunos boxes **cualquier PC, sin pedir permiso**) puede ver la pantalla, instalar apps y controlar el box. Al cliente no le sirve: es una puerta abierta. Al final de la optimización el programa pregunta si la desactiva (por defecto Sí); también está en Herramientas → 10, o a mano en Opciones de desarrollador. Para volver a usar `restaurar.bat` hay que activarla de nuevo. Algunos firmwares la reactivan al reiniciar.
 
 > **Sin probar todavía:** la desactivación automática y la instalación de APKs en lote. Después de desactivarla, confirmá en el box que quedó apagada.
+
+## Modo manual (sin script)
+
+[**GUIA_MANUAL.md**](GUIA_MANUAL.md) explica cómo hacer todo a mano con `adb`, paso a paso, con los mismos comandos que usa `optimizar.ps1`: diagnóstico, backup, ajustes, quitar apps basura, SmartTube, FLauncher (sin recalentar), video de arranque y desactivar la depuración. Sirve si el script falla, si el box es distinto o para entender qué hace cada paso. También se abre desde `INICIAR.bat` → 5.
+
+**Un solo adb:** todo el kit (`optimizar.ps1`, `herramientas.ps1` y `VER_PANTALLA_DEL_BOX.bat`) usa `herramientas\platform-tools\adb.exe`, y scrcpy recibe ese mismo adb (variable `ADB`). scrcpy trae su propio adb de otra versión; si se mezclan, se cortan entre ellos ("adb server version doesn't match").
 
 ## Cómo deshacer
 
@@ -253,6 +268,7 @@ Los informes de boxes nuevos son lo más útil. Ver [CONTRIBUIR.md](CONTRIBUIR.m
 - **Never does:** factory reset, flashing, uninstalling or disabling system apps, writing to the SD card or `/system`, or touching games, emulators, the stock launcher or unknown packages.
 - **Device profiles** live in `perfiles/`. Unknown boxes run in *safe mode* and produce a zip to share so a profile can be created.
 - **Downloads** (`descargas.bat`) fetch adb, FLauncher, SmartTube and scrcpy from their official sources and verify SHA256. No third-party binaries are in the repo.
+- **Manual mode:** [GUIA_MANUAL.md](GUIA_MANUAL.md) (Spanish) does everything by hand with `adb`, using the same commands as the script.
 - **Tools menu** (`INICIAR.bat` → 3): screen mirroring/control/recording with scrcpy, network scan, virtual remote, text input, screenshots, box status (RAM, storage, temperature, Wi-Fi). Batch APK install and *disable ADB when done* are included but **not tested yet**.
 - **Heat:** FLauncher's *app highlight animation* kept a S905W stick at 87 °C; disabling it dropped it to 65 °C. The script disables it (root) or tells the technician to. An HDMI extender helps too.
 - Each run writes `salida\<model>_<date>\` with the report, a backup and a box-specific `restaurar.bat` (undo).

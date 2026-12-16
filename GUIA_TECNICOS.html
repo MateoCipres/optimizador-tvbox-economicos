@@ -35,7 +35,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 </head>
 <body>
 <header><p class="marca">Optimizador de TV Box</p><p>Guía para técnicos · Optimizador de TV Box</p></header>
-<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#usar">Usar el programa</a><a href="#errores">Errores</a><a href="#herramientas">Herramientas</a><a href="#temperatura">Temperatura</a><a href="#teclado">Teclado y juegos</a><a href="#cliente">Entregar al cliente</a><a href="#terminar">Al terminar</a><a href="#faq">Preguntas</a></nav>
+<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#usar">Usar el programa</a><a href="#errores">Errores</a><a href="#herramientas">Herramientas</a><a href="#temperatura">Temperatura</a><a href="#teclado">Teclado y juegos</a><a href="#cliente">Entregar al cliente</a><a href="#terminar">Al terminar</a><a href="#manual">Modo manual</a><a href="#faq">Preguntas</a></nav>
 <main>
 
 <h2 id="rapido">Resumen en 30 segundos</h2>
@@ -43,7 +43,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <ol>
 <li>Conectá la PC y el box al <b>mismo router</b>.</li>
 <li>En el box: activá la <b>depuración</b> y anotá la <b>IP</b> (abajo te explicamos cómo).</li>
-<li>En la PC, abrí el pendrive, hacé doble clic en <b>INICIAR.bat</b> y elegí <b>1</b>.</li>
+<li>En la PC, abrí el pendrive, hacé doble clic en <b>INICIAR.bat</b> y elegí <b>1</b>. (Sin script: opción <b>5</b>, <a href="#manual">modo manual</a>.)</li>
 <li>Escribí la IP. Mirá la TV y aceptá <b>"Permitir depuración"</b>.</li>
 <li>Leé el diagnóstico y contestá <b>S</b> o <b>N</b> a cada pregunta.</li>
 <li>Medí la <b>temperatura</b> antes y después (<a href="#temperatura">ver abajo</a>).</li>
@@ -183,6 +183,12 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <p>Cerrá la ventana para terminar.</p>
 </div>
 
+<div class="card bien">
+<h3>Atajo: VER_PANTALLA_DEL_BOX.bat</h3>
+<p>Doble clic en <b>VER_PANTALLA_DEL_BOX.bat</b> y escribí la IP: abre directo la pantalla del box (lo mismo que Herramientas → 1). Ideal para que <b>el cliente</b> escriba su contraseña de Google o Netflix con el teclado de la PC. El técnico nunca escribe datos de cuentas.</p>
+<p>Todo el kit usa <b>un solo adb</b> (<code>herramientas\platform-tools\adb.exe</code>), también para scrcpy. Así se puede tener scrcpy abierto mientras corre el diagnóstico sin el error <i>"adb server version doesn't match"</i>.</p>
+</div>
+
 <h2 id="temperatura">Temperatura: medir antes y después</h2>
 <div class="card aviso">
 <h3>FLauncher puede recalentar el box</h3>
@@ -241,6 +247,12 @@ Con el menú quieto, ninguna app debería usar más de unos pocos %. Si FLaunche
 <li>Algunos firmwares la vuelven a activar solos al reiniciar: si pasa, desactivala a mano.</li>
 </ul>
 <p class="mal">Sin probar todavía: la desactivación automática (opción 10 y pregunta final) no se probó en un box real. Después de usarla, confirmá en Opciones de desarrollador que quedó apagada.</p>
+</div>
+
+<h2 id="manual">Modo manual (sin script)</h2>
+<div class="card">
+<p>Si el programa falla, si el box es muy distinto o si querés entender cada paso, está la <a href="GUIA_MANUAL.md"><b>guía del modo manual</b></a>: todo a mano con <code>adb</code>, con los mismos comandos que usa el programa (diagnóstico, backup, ajustes, apps basura, SmartTube, FLauncher, video de arranque y desactivar la depuración).</p>
+<p>También se abre desde <b>INICIAR.bat → 5</b>.</p>
 </div>
 
 <h2 id="faq">Preguntas frecuentes</h2>
