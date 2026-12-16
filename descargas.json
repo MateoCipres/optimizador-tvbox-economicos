@@ -7,7 +7,8 @@
       "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip",
       "sha256": "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d",
       "destino": "herramientas/platform-tools_r37.0.3-win.zip",
-      "descomprimir_en": "herramientas"
+      "descomprimir_en": "herramientas",
+      "verificar": "herramientas/platform-tools/adb.exe"
     },
     {
       "nombre": "FLauncher 0.18.0 (launcher alternativo, código abierto, GPL-3.0)",
@@ -22,6 +23,15 @@
       "url": "https://github.com/yuliskov/SmartTube/releases/download/32.97s/SmartTube_stable_32.97_armeabi-v7a.apk",
       "sha256": "fd5da3b3c83818431bcd994a44ecc3f5a4a8d8605d16ba40ab8fabf5f83d1f9f",
       "destino": "herramientas/apks/smarttube.apk"
+    },
+    {
+      "nombre": "scrcpy 5.1 para Windows (ver y manejar el box desde la PC, código abierto, Apache 2.0)",
+      "fuente": "GitHub oficial - github.com/Genymobile/scrcpy/releases",
+      "url": "https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-win64-v5.1.zip",
+      "sha256": "c605b06a5875f54dcceecc499dcee0eca0e3102ecfacf738660c12dbcbdc78d4",
+      "destino": "herramientas/scrcpy-win64-v5.1.zip",
+      "descomprimir_en": "herramientas",
+      "verificar": "herramientas/scrcpy-win64-v5.1/scrcpy.exe"
     }
   ]
 }

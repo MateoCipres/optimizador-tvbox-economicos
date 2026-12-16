@@ -28,3 +28,8 @@ para_*.zip
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Herramientas (capturas y grabaciones de pantalla, APKs a instalar)
+grabaciones/
+apks_para_instalar/*
+!apks_para_instalar/LEEME.txt

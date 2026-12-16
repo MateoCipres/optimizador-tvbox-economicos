@@ -1,0 +1,4 @@
+Copiá acá los .apk que quieras instalar en el TV Box y usá INICIAR.bat > Herramientas > "Instalar todos los APK".
+Se instalan (o actualizan) todos los de esta carpeta, preguntando antes.
+Usá solo APKs de fuentes oficiales (la página o el GitHub del desarrollador). Para boxes viejos de 32 bits buscá la versión "armeabi-v7a".
+Los .apk de esta carpeta no se suben a git.

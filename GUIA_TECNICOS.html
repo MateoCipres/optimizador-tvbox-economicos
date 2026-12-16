@@ -35,7 +35,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 </head>
 <body>
 <header><p class="marca">Optimizador de TV Box</p><p>Guía para técnicos · Optimizador de TV Box</p></header>
-<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#usar">Usar el programa</a><a href="#errores">Errores</a><a href="#cliente">Entregar al cliente</a><a href="#faq">Preguntas</a></nav>
+<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#usar">Usar el programa</a><a href="#errores">Errores</a><a href="#herramientas">Herramientas</a><a href="#temperatura">Temperatura</a><a href="#teclado">Teclado y juegos</a><a href="#cliente">Entregar al cliente</a><a href="#terminar">Al terminar</a><a href="#faq">Preguntas</a></nav>
 <main>
 
 <h2 id="rapido">Resumen en 30 segundos</h2>
@@ -43,10 +43,11 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <ol>
 <li>Conectá la PC y el box al <b>mismo router</b>.</li>
 <li>En el box: activá la <b>depuración</b> y anotá la <b>IP</b> (abajo te explicamos cómo).</li>
-<li>En la PC, abrí el pendrive y hacé doble clic en <b>INICIAR.bat</b>.</li>
+<li>En la PC, abrí el pendrive, hacé doble clic en <b>INICIAR.bat</b> y elegí <b>1</b>.</li>
 <li>Escribí la IP. Mirá la TV y aceptá <b>"Permitir depuración"</b>.</li>
 <li>Leé el diagnóstico y contestá <b>S</b> o <b>N</b> a cada pregunta.</li>
-<li>Al final entregá el <b>informe del cliente</b> (archivo <code>informe_cliente.html</code>).</li>
+<li>Medí la <b>temperatura</b> antes y después (<a href="#temperatura">ver abajo</a>).</li>
+<li>Al final entregá el <b>informe del cliente</b> (archivo <code>informe_cliente.html</code>) y <b>desactivá la depuración</b> (<a href="#terminar">por qué</a>).</li>
 </ol>
 <p>No hace falta internet ni instalar nada. Funciona en cualquier PC con Windows 10 u 11, sin ser administrador.</p>
 </div>
@@ -109,8 +110,8 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 
 <h2 id="usar">Usar el programa</h2>
 <div class="card">
-<div class="paso"><div class="num">1</div><div>Doble clic en <b>INICIAR.bat</b>. Si Windows dice "Windows protegió su PC", tocá <b>Más información → Ejecutar de todas formas</b>.</div></div>
-<div class="paso"><div class="num">2</div><div>Escribí la IP y <kbd>Enter</kbd>. <b>Mirá la TV</b>: aceptá "¿Permitir depuración USB?" marcando "Permitir siempre".</div></div>
+<div class="paso"><div class="num">1</div><div>Doble clic en <b>INICIAR.bat</b> y elegí <b>1</b> (o <b>2</b> para solo diagnosticar, sin cambiar nada). Si Windows dice "Windows protegió su PC", tocá <b>Más información → Ejecutar de todas formas</b>.</div></div>
+<div class="paso"><div class="num">2</div><div>Escribí la IP y <kbd>Enter</kbd> (si no la sabés, apretá <kbd>Enter</kbd> vacío y el programa busca los boxes en la red). <b>Mirá la TV</b>: aceptá "¿Permitir depuración USB?" marcando "Permitir siempre".</div></div>
 <div class="paso"><div class="num">3</div><div>El programa hace el <b>diagnóstico</b> (no cambia nada) y muestra el <b>nivel</b>:
 <table>
 <tr><th>Nivel</th><th>Qué hacer</th></tr>
@@ -151,6 +152,74 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <details><summary>Un juego no anda después de optimizar</summary>
 <p>El programa no toca juegos, emuladores ni la tarjeta. Probá: reiniciar el box, sacar y poner la tarjeta con el box apagado. Si sigue, ejecutá <code>restaurar.bat</code> de esa carpeta y avisá a quien mantiene el proyecto (ver CONTRIBUIR.md).</p></details>
 
+<h2 id="herramientas">Menú Herramientas (INICIAR.bat → 3)</h2>
+<p>Herramientas para el día a día del service. Usan solo <b>adb</b> (Google) y <b>scrcpy</b> (código abierto, Apache 2.0); no instalan nada en la PC ni dejan nada instalado en el box.</p>
+<table>
+<tr><th>Opción</th><th>Para qué sirve</th></tr>
+<tr><td>1. Ver y manejar el box en la PC</td><td>Abre una ventana con la pantalla de la TV (scrcpy) y la manejás con mouse y teclado. Ideal para menús largos y para que <b>el cliente</b> escriba su contraseña con el teclado de la PC.</td></tr>
+<tr><td>2. Ver y manejar + GRABAR</td><td>Igual que la 1, y además graba un video <code>.mp4</code> en <code>grabaciones\</code>. Se guarda al cerrar la ventana. Sirve para mostrarle al cliente el antes/después o documentar una falla.</td></tr>
+<tr><td>3. Con la pantalla de la TV apagada</td><td>Manejás el box desde la PC y la TV queda en negro (el box sigue andando).</td></tr>
+<tr><td>4. Buscar TV Box en la red</td><td>Busca los boxes con depuración activada en tu red y te deja elegir. También sirve para cambiar de box.</td></tr>
+<tr><td>5. Control remoto virtual</td><td>Ventana con flechas, OK, Atrás, Home, Menú, volumen, captura y reiniciar. También con el teclado: flechas, <kbd>Enter</kbd> = OK, <kbd>Esc</kbd> = Atrás, <kbd>H</kbd> = Home, <kbd>M</kbd> = Menú, <kbd>+</kbd>/<kbd>-</kbd> = volumen.</td></tr>
+<tr><td>6. Escribir texto en el box</td><td>Manda un texto al campo que esté seleccionado en la TV. Solo letras sin tilde, números y símbolos comunes. Para tildes o ñ usá la opción 1 y pegá con <kbd>Ctrl</kbd>+<kbd>V</kbd>.</td></tr>
+<tr><td>7. Captura de pantalla</td><td>Guarda un <code>.png</code> en <code>capturas\</code>. Los videos de Netflix/YouTube y algunas pantallas de login pueden salir en negro: están protegidos.</td></tr>
+<tr><td>8. Estado del box</td><td>RAM libre, almacenamiento, <b>temperatura</b> (verde / amarillo desde 75 °C / rojo desde 85 °C) y señal Wi-Fi.</td></tr>
+<tr><td>9. Instalar los APK de <code>apks_para_instalar\</code> <span class="mal">(sin probar todavía)</span></td><td>Instala o actualiza de una vez todos los <code>.apk</code> que copies en esa carpeta. Pregunta antes. Usá APKs de fuentes oficiales.</td></tr>
+<tr><td>10. Desactivar la depuración <span class="mal">(sin probar todavía)</span></td><td>Apaga ADB en el box al terminar el trabajo. Ver <a href="#terminar">Al terminar el service</a>.</td></tr>
+</table>
+
+<div class="card">
+<h3>Atajos de la ventana de scrcpy (opciones 1, 2 y 3)</h3>
+<table>
+<tr><th>Acción</th><th>Qué hace en el box</th></tr>
+<tr><td><b>Clic</b></td><td>Tocar / OK</td></tr>
+<tr><td><b>Clic derecho</b></td><td>Atrás</td></tr>
+<tr><td><b>Clic con la ruedita</b> (botón del medio)</td><td>Home (inicio)</td></tr>
+<tr><td><kbd>Ctrl</kbd>+<kbd>V</kbd></td><td>Pega en el box lo que copiaste en la PC (sirve con tildes y ñ)</td></tr>
+<tr><td><b>Arrastrar un .apk</b> a la ventana</td><td>Lo instala en el box</td></tr>
+<tr><td><kbd>Alt</kbd>+<kbd>O</kbd></td><td>Apaga la pantalla de la TV (el box sigue andando)</td></tr>
+<tr><td>Grabar</td><td>Usá la opción 2 del menú: el video queda en <code>grabaciones\</code></td></tr>
+</table>
+<p>Cerrá la ventana para terminar.</p>
+</div>
+
+<h2 id="temperatura">Temperatura: medir antes y después</h2>
+<div class="card aviso">
+<h3>FLauncher puede recalentar el box</h3>
+<p>La <b>"animación de resaltado"</b> de FLauncher (el borde brillante animado en la app elegida) redibuja la pantalla sin parar. En un stick Amlogic S905W, con el menú quieto:</p>
+<table>
+<tr><th>FLauncher</th><th>CPU total</th><th>Temperatura</th></tr>
+<tr><td class="mal">Con la animación (como viene)</td><td>78 % (el box apagó 2 de sus 4 núcleos por calor)</td><td><b>87 °C</b> promedio, 89 °C máximo</td></tr>
+<tr><td class="ok">Sin la animación</td><td>5 %</td><td><b>65 °C</b> promedio, 69 °C máximo</td></tr>
+</table>
+<ul>
+<li>En boxes con <b>root</b>, el programa la desactiva solo.</li>
+<li>Si no hay root, el programa te avisa: en FLauncher entrá al <b>engranaje (Ajustes)</b> y desactivá la <b>animación de resaltado</b> (<i>App highlight animation</i>).</li>
+<li>Sin la animación la app elegida igual se agranda y se aclara: se sigue viendo dónde estás.</li>
+</ul>
+</div>
+<div class="card">
+<h3>Cómo medir</h3>
+<ol>
+<li><b>Antes de optimizar</b>: dejá el box 2 minutos quieto en el menú y mirá <b>Herramientas → 8. Estado del box</b>. Anotá la temperatura.</li>
+<li><b>Después de optimizar</b> (ya con FLauncher), 2 minutos quieto en el menú, repetí la medición. Tiene que quedar <b>igual o más baja</b>. Si sube a amarillo o rojo, revisá la animación de resaltado.</li>
+<li>Para ver el <b>CPU</b> (opcional): en la carpeta del pendrive, abrí una ventana de comandos y escribí
+<pre>herramientas\platform-tools\adb.exe -s IP_DEL_BOX:5555 shell top -n 1 -m 5</pre>
+Con el menú quieto, ninguna app debería usar más de unos pocos %. Si FLauncher (<code>me.efesser.flauncher</code>) aparece arriba con mucho CPU, es la animación de resaltado.</li>
+</ol>
+<p><b>Recomendación para el cliente:</b> usar un <b>alargue HDMI</b> (cable corto hembra-macho) para que el stick no quede pegado a la parte de atrás de la TV, que también calienta. Que no quede tapado ni encerrado.</p>
+</div>
+
+<h2 id="teclado">Teclado de la PC y juegos</h2>
+<div class="card">
+<p>Probado en un stick con GameBox, usando el teclado de la PC desde la ventana de scrcpy:</p>
+<ul>
+<li><span class="ok">Funciona</span> en el <b>menú de GameBox</b>: <kbd>J</kbd> = entrar (A), <kbd>K</kbd> o <kbd>Esc</kbd> = volver (B), <b>flechas</b> = moverse. <kbd>Enter</kbd>, <kbd>Espacio</kbd> y <kbd>Retroceso</kbd> no hacen nada ahí.</li>
+<li><span class="mal">No funciona</span> <b>dentro de los juegos de arcade</b>: ni moneda ni Start responden al teclado. Para jugar hace falta el <b>mando o el control</b>.</li>
+<li>Las demás consolas (PS1, PSP, N64...) no se probaron con teclado.</li>
+</ul>
+</div>
+
 <h2 id="cliente">Entregar al cliente</h2>
 <div class="card bien">
 <ul>
@@ -160,6 +229,18 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <li>Si marca IPs sospechosas, ofrecé bloquearlas en su router.</li>
 <li>Guardá la carpeta de <code>salida</code> de ese box: tiene el backup y el <code>restaurar.bat</code>.</li>
 </ul>
+</div>
+
+<h2 id="terminar">Al terminar el service: desactivar la depuración</h2>
+<div class="card nunca">
+<p><b>Por qué:</b> con la depuración por red activada, cualquier PC de la misma red Wi-Fi que haya sido autorizada (y en algunos boxes, <b>cualquier PC sin pedir permiso</b>) puede ver la pantalla, instalar apps y controlar el box por completo. Al cliente no le sirve para nada: es una puerta abierta.</p>
+<ul>
+<li>Al final de la opción 1, el programa pregunta si la desactiva (por defecto <b>Sí</b>). También está en <b>Herramientas → 10</b>.</li>
+<li>A mano: <b>Ajustes → Opciones de desarrollador → Depuración USB</b> (y "ADB por red" si existe): desactivar.</li>
+<li>Después, para usar <code>restaurar.bat</code> o las herramientas, hay que volver a activarla en el box.</li>
+<li>Algunos firmwares la vuelven a activar solos al reiniciar: si pasa, desactivala a mano.</li>
+</ul>
+<p class="mal">Sin probar todavía: la desactivación automática (opción 10 y pregunta final) no se probó en un box real. Después de usarla, confirmá en Opciones de desarrollador que quedó apagada.</p>
 </div>
 
 <h2 id="faq">Preguntas frecuentes</h2>

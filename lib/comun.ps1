@@ -1,0 +1,107 @@
+﻿# Funciones compartidas por optimizar.ps1 y herramientas.ps1 (se cargan con: . lib\comun.ps1)
+# Requiere que antes esté definida $Raiz (carpeta del proyecto).
+
+function Buscar-Adb {
+    @((Join-Path $Raiz "herramientas\platform-tools\adb.exe"), (Join-Path $Raiz "platform-tools\adb.exe")) | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+function Buscar-Scrcpy {
+    Get-ChildItem (Join-Path $Raiz "herramientas") -Recurse -Filter scrcpy.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+}
+
+# Ejecuta adb con una línea de argumentos ya armada (evita los problemas de comillas de PowerShell 5.1).
+function Invoke-AdbRaw([string]$Adb, [string]$ArgLine, [switch]$NoEsperar) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Adb; $psi.Arguments = $ArgLine
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = -not $NoEsperar; $psi.RedirectStandardError = -not $NoEsperar
+    $p = [System.Diagnostics.Process]::Start($psi)
+    if ($NoEsperar) { return }
+    $out = $p.StandardOutput.ReadToEnd(); $err = $p.StandardError.ReadToEnd(); $p.WaitForExit()
+    return ($out + $err).Trim()
+}
+
+# Redes locales de la PC (las que tienen puerta de enlace), como prefijo /24: "192.168.1."
+function Get-SubredesLocales {
+    $ips = @()
+    try {
+        $ips = @(Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+                 ForEach-Object { $_.IPv4Address.IPAddress })
+    } catch {}
+    if (-not $ips.Count) {
+        $ips = @([System.Net.Dns]::GetHostAddresses([System.Net.Dns]::GetHostName()) | Where-Object { $_.AddressFamily -eq 'InterNetwork' } | ForEach-Object { $_.IPAddressToString })
+    }
+    @($ips | Where-Object { $_ -match '^(10|172\.(1[6-9]|2\d|3[01])|192\.168)\.' } | ForEach-Object { ($_ -replace '\d+$', '') } | Select-Object -Unique)
+}
+
+# Escanea las subredes locales buscando el puerto de ADB abierto. Devuelve objetos {Ip, Modelo, Estado}.
+function Buscar-Boxes([string]$Adb, [int]$Puerto = 5555, [int]$EsperaMs = 1500) {
+    $subredes = Get-SubredesLocales
+    if (-not $subredes.Count) { Write-Host "  No encuentro una red local en esta PC (¿está conectada al router?)." -ForegroundColor Yellow; return @() }
+    Write-Host "  Buscando TV Box en la red $(($subredes | ForEach-Object { $_ + '0/24' }) -join ', ') (puerto $Puerto)..."
+    $intentos = foreach ($s in $subredes) { foreach ($n in 1..254) {
+        $c = New-Object System.Net.Sockets.TcpClient
+        [pscustomobject]@{ Ip = "$s$n"; Cliente = $c; Res = $c.BeginConnect("$s$n", $Puerto, $null, $null) }
+    } }
+    Start-Sleep -Milliseconds $EsperaMs
+    $abiertos = @($intentos | Where-Object { $_.Res.IsCompleted -and $_.Cliente.Connected } | ForEach-Object { $_.Ip })
+    $intentos | ForEach-Object { try { $_.Cliente.Close() } catch {} }
+    foreach ($ip in $abiertos) {
+        & $Adb connect "${ip}:$Puerto" *> $null
+        $estado = ((& $Adb devices 2>$null) | Where-Object { $_ -match "^$([regex]::Escape("${ip}:$Puerto"))\s+(\S+)" } | ForEach-Object { ($_ -split '\s+')[1] }) | Select-Object -First 1
+        $modelo = ""
+        if ($estado -eq 'device') { $modelo = (& $Adb -s "${ip}:$Puerto" shell getprop ro.product.model 2>$null | Out-String).Trim() }
+        elseif ($estado -eq 'unauthorized') { $modelo = "(falta aceptar 'Permitir depuración' en la TV)" }
+        else { $modelo = "(no responde a ADB)" }
+        [pscustomobject]@{ Ip = $ip; Modelo = $modelo; Estado = $estado }
+    }
+}
+
+# Muestra la lista y deja elegir. Devuelve la IP elegida o "".
+function Elegir-Box([string]$Adb, [int]$Puerto = 5555) {
+    $lista = @(Buscar-Boxes $Adb $Puerto)
+    if (-not $lista.Count) {
+        Write-Host "  No encontré ningún box con la depuración por red activada." -ForegroundColor Yellow
+        Write-Host "  Revisá que esté en el mismo router y con 'Depuración USB' / 'ADB por red' activados (ver GUIA_TECNICOS.html)."
+        return ""
+    }
+    Write-Host ""
+    for ($i = 0; $i -lt $lista.Count; $i++) { Write-Host ("   [{0}] {1,-16} {2}" -f ($i + 1), $lista[$i].Ip, $lista[$i].Modelo) }
+    Write-Host "   [0] Ninguno / escribir la IP a mano"
+    $r = Read-Host "  Elegí un número"
+    if ($r -match '^\d+$' -and [int]$r -ge 1 -and [int]$r -le $lista.Count) { return $lista[[int]$r - 1].Ip }
+    return ""
+}
+
+# Pregunta S/N con respuesta por defecto (Enter = por defecto). Sin teclado (entrada cortada) = NO.
+function Confirmar([string]$Texto, [bool]$PorDefecto = $false) {
+    $suf = if ($PorDefecto) { "(S/n, Enter = Sí)" } else { "(s/N, Enter = No)" }
+    for ($i = 0; $i -lt 5; $i++) {
+        $r = Read-Host "  $Texto $suf"
+        if ($null -eq $r) { return $false }
+        $r = $r.Trim().ToLower()
+        if ($r -eq '') { return $PorDefecto }
+        if ($r -in 's','si','sí','y') { return $true }
+        if ($r -in 'n','no') { return $false }
+        Write-Host "  Respondé S o N." -ForegroundColor Yellow
+    }
+    return $false
+}
+
+# Ofrece desactivar la depuración (ADB) al terminar. Por defecto: Sí.
+function Ofrecer-DesactivarDepuracion([string]$Adb, [string]$Dev) {
+    Write-Host ""
+    Write-Host "  SEGURIDAD: desactivar la depuración (ADB) del box" -ForegroundColor Cyan
+    Write-Host "  Con la depuración por red activada, cualquier PC de la misma red Wi-Fi que haya sido autorizada"
+    Write-Host "  (y en algunos boxes, CUALQUIER PC sin pedir permiso) puede ver la pantalla, instalar apps y controlar"
+    Write-Host "  el box por completo. Al cliente no le sirve para nada: es una puerta abierta. Recomendado: desactivarla."
+    Write-Host "  Ojo: después, para usar restaurar.bat o las herramientas, hay que volver a activarla en el box"
+    Write-Host "  (Ajustes > Opciones de desarrollador > Depuración USB)."
+    if (-not (Confirmar "¿Desactivar la depuración ahora?" $true)) { Write-Host "  Queda activada. Acordate de avisarle al cliente." -ForegroundColor Yellow; return $false }
+    # Al desactivarla, el box corta la conexión: no se espera respuesta.
+    Invoke-AdbRaw $Adb "-s $Dev shell settings put global adb_enabled 0" -NoEsperar
+    Start-Sleep 4
+    & $Adb disconnect $Dev *> $null
+    Write-Host "  [OK] Depuración desactivada. La conexión con el box se cerró." -ForegroundColor Green
+    Write-Host "       Nota: algunos firmwares la vuelven a activar solos al reiniciar; si pasa, se puede desactivar a mano."
+    return $true
+}

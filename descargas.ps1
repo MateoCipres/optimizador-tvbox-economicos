@@ -29,7 +29,8 @@ foreach ($a in $cfg.archivos) {
     }
     if ($a.descomprimir_en) {
         $dir = Join-Path $Raiz ($a.descomprimir_en -replace '/','\')
-        if (-not (Test-Path (Join-Path $dir "platform-tools\adb.exe"))) { Expand-Archive -Force $dest -DestinationPath $dir; Write-Host "  Descomprimido en $($a.descomprimir_en)\platform-tools" }
+        $chk = if ($a.verificar) { Join-Path $Raiz ($a.verificar -replace '/','\') } else { "" }
+        if (-not $chk -or -not (Test-Path $chk)) { Expand-Archive -Force $dest -DestinationPath $dir; Write-Host "  Descomprimido en $($a.descomprimir_en)" }
     }
 }
 if ($fallas) { Write-Host "`n$fallas archivo(s) con error. Revisá la conexión y volvé a ejecutar." -ForegroundColor Red; exit 1 }

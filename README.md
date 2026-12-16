@@ -63,7 +63,7 @@ Botón verde **Code → Download ZIP** en GitHub. Descomprimilo, por ejemplo en 
 
 ### 2. Bajar las herramientas (una sola vez, con internet)
 
-Doble clic en **`descargas.bat`**. Baja adb (Google), FLauncher (GitLab oficial) y SmartTube (GitHub oficial) y verifica que cada archivo sea el original (SHA256):
+Doble clic en **`descargas.bat`**. Baja adb (Google), FLauncher (GitLab oficial), SmartTube (GitHub oficial) y scrcpy (GitHub oficial) y verifica que cada archivo sea el original (SHA256):
 
 ```
 Android SDK Platform-Tools r37.0.3 (adb) para Windows
@@ -72,6 +72,8 @@ Android SDK Platform-Tools r37.0.3 (adb) para Windows
 FLauncher 0.18.0 (launcher alternativo, código abierto, GPL-3.0)
   Descargado y verificado (SHA256 OK).
 SmartTube 32.97 estable armeabi-v7a (YouTube para TV sin publicidad)
+  Descargado y verificado (SHA256 OK).
+scrcpy 5.1 para Windows (ver y manejar el box desde la PC, código abierto, Apache 2.0)
   Descargado y verificado (SHA256 OK).
 Listo: herramientas descargadas y verificadas.
 ```
@@ -87,7 +89,16 @@ Listo: herramientas descargadas y verificadas.
 
 ### 4. Ejecutar
 
-Doble clic en **`INICIAR.bat`** y escribí la IP. La primera vez **mirá la TV**: va a aparecer el cartel **"¿Permitir depuración USB?"**. Marcá "Permitir siempre" y aceptá con el control.
+Doble clic en **`INICIAR.bat`**. Se abre un menú:
+
+```
+  1. Diagnosticar y optimizar un TV Box (paso a paso, pregunta todo)
+  2. Solo diagnostico (no cambia nada)
+  3. Herramientas (ver pantalla, control remoto, capturas, estado, instalar APKs...)
+  4. Abrir la guia para tecnicos
+```
+
+Elegí **1** y escribí la IP (si no la sabés, apretá Enter y el programa busca los boxes en la red). La primera vez **mirá la TV**: va a aparecer el cartel **"¿Permitir depuración USB?"**. Marcá "Permitir siempre" y aceptá con el control.
 
 Ejemplo de lo que vas a ver:
 
@@ -139,6 +150,44 @@ Sin `--perfil`, el programa busca solo un perfil que coincida con el box. Si no 
 | 2 | Malware dentro del sistema, pero hay root: se puede mitigar con cuidado. |
 | 3 | Malware de sistema que maneja el control o corre como sistema, o sin root: **solo mitigar y avisar al cliente** (cuenta de Google secundaria, bloquear IPs en el router). |
 
+## Menú Herramientas (`INICIAR.bat` → 3)
+
+| Opción | Para qué sirve |
+|---|---|
+| 1. Ver y manejar el box en la PC | Ventana con la pantalla de la TV ([scrcpy](https://github.com/Genymobile/scrcpy)), con mouse y teclado. Útil para menús largos y para que **el cliente** escriba su contraseña. |
+| 2. Ver y manejar + grabar | Igual, y graba un `.mp4` en `grabaciones\` (se guarda al cerrar la ventana). |
+| 3. Con la pantalla de la TV apagada | Manejás el box desde la PC con la TV en negro. |
+| 4. Buscar TV Box en la red | Encuentra los boxes con depuración activada y te deja elegir uno. |
+| 5. Control remoto virtual | Flechas, OK, Atrás, Home, Menú, volumen, captura y reiniciar (también con el teclado). |
+| 6. Escribir texto en el box | Manda texto al campo seleccionado (sin tildes ni ñ: para eso, opción 1 y `Ctrl+V`). |
+| 7. Captura de pantalla | `.png` en `capturas\`. Netflix y algunos logins salen en negro (están protegidos). |
+| 8. Estado del box | RAM, almacenamiento, **temperatura** y señal Wi-Fi. |
+| 9. Instalar los APK de `apks_para_instalar\` | Instala o actualiza todos juntos. **Sin probar todavía.** |
+| 10. Desactivar la depuración | Para el final del service (ver abajo). **Sin probar todavía.** |
+
+**Atajos de scrcpy:** clic = tocar/OK · **clic derecho = Atrás** · **clic con la ruedita = Home** · **`Ctrl+V` pega** lo copiado en la PC (sirve con tildes y ñ) · **arrastrar un `.apk`** a la ventana lo instala · `Alt+O` apaga la pantalla de la TV · para **grabar**, opción 2.
+
+**Teclado de la PC en boxes con GameBox** (lo único confirmado): en el menú de GameBox funcionan `J` = entrar, `K` o `Esc` = volver y las flechas (`Enter`, `Espacio` y `Retroceso` no). **Dentro de los juegos de arcade el teclado no funciona**: hace falta mando o control. Las demás consolas no se probaron con teclado.
+
+## Temperatura: FLauncher y el alargue HDMI
+
+La **animación de resaltado** de FLauncher (el borde brillante animado) redibuja la pantalla sin parar. Medido en un stick Amlogic S905W con el menú quieto:
+
+| FLauncher | CPU total | Temperatura |
+|---|---|---|
+| Con la animación (por defecto) | 78 % (el kernel apagó 2 de 4 núcleos por calor) | 87 °C promedio, 89 °C máx. |
+| Sin la animación | 5 % | 65 °C promedio, 69 °C máx. |
+
+- Con root, `optimizar.ps1` la desactiva solo (`flutter.app_highlight_animation_enabled=false`). Sin root, avisa al técnico para que la apague a mano: engranaje de FLauncher → *App highlight animation*.
+- **Medí antes y después**: 2 minutos quieto en el menú y Herramientas → 8 (Estado). Para el CPU: `herramientas\platform-tools\adb.exe -s IP:5555 shell top -n 1 -m 5`.
+- Recomendá un **alargue HDMI** para que el stick no quede pegado a la TV (la parte de atrás de la TV también calienta).
+
+## Al terminar: desactivar la depuración
+
+Con la depuración por red activada, cualquier PC autorizada de la misma red (y en algunos boxes **cualquier PC, sin pedir permiso**) puede ver la pantalla, instalar apps y controlar el box. Al cliente no le sirve: es una puerta abierta. Al final de la optimización el programa pregunta si la desactiva (por defecto Sí); también está en Herramientas → 10, o a mano en Opciones de desarrollador. Para volver a usar `restaurar.bat` hay que activarla de nuevo. Algunos firmwares la reactivan al reiniciar.
+
+> **Sin probar todavía:** la desactivación automática y la instalación de APKs en lote. Después de desactivarla, confirmá en el box que quedó apagada.
+
 ## Cómo deshacer
 
 En `salida\<modelo>_<fecha>\` está **`restaurar.bat`**, generado para ese box. Deshace los ajustes y pregunta si querés:
@@ -159,6 +208,7 @@ Ver [`marca/LEEME.txt`](marca/LEEME.txt): poné `marca\fondo.png` y, si querés,
 - **La caja miente.** Android "12" puede ser 7.1, y 2 GB de RAM pueden ser 1 GB. El diagnóstico lo mide de verdad (`ro.build.version.sdk`, `/proc/iomem`).
 - **Malware en `/system`** con nombres engañosos (por ejemplo `NetflixMouseL`) que se hace pasar por el driver del mouse del control. Sacarlo puede dejar el control sin puntero: el script lo informa y no lo toca.
 - **Netflix en boxes no certificados** funciona como máximo en SD (Widevine L3), y a veces solo con la versión de tablet.
+- **FLauncher puede recalentar boxes de gama baja** por su animación de resaltado (87 °C → 65 °C al desactivarla).
 - **Juegos**: los emuladores crean sus configuraciones por defecto en la memoria interna la primera vez que se abren. Es normal, no son cambios del script.
 
 ## Preguntas frecuentes
@@ -185,7 +235,7 @@ Los informes de boxes nuevos son lo más útil. Ver [CONTRIBUIR.md](CONTRIBUIR.m
 
 ## Licencia
 
-[MIT](LICENSE). FLauncher (GPL-3.0), SmartTube y las platform-tools de Google son de sus autores y se descargan de sus fuentes oficiales; no están incluidos en este repositorio.
+[MIT](LICENSE). FLauncher (GPL-3.0), SmartTube, scrcpy (Apache 2.0) y las platform-tools de Google son de sus autores y se descargan de sus fuentes oficiales; no están incluidos en este repositorio.
 
 ---
 
@@ -202,7 +252,9 @@ Los informes de boxes nuevos son lo más útil. Ver [CONTRIBUIR.md](CONTRIBUIR.m
   - on boxes with a tested profile, removal of the boot animation via `/data/local.prop`.
 - **Never does:** factory reset, flashing, uninstalling or disabling system apps, writing to the SD card or `/system`, or touching games, emulators, the stock launcher or unknown packages.
 - **Device profiles** live in `perfiles/`. Unknown boxes run in *safe mode* and produce a zip to share so a profile can be created.
-- **Downloads** (`descargas.bat`) fetch adb, FLauncher and SmartTube from their official sources and verify SHA256. No third-party binaries are in the repo.
+- **Downloads** (`descargas.bat`) fetch adb, FLauncher, SmartTube and scrcpy from their official sources and verify SHA256. No third-party binaries are in the repo.
+- **Tools menu** (`INICIAR.bat` → 3): screen mirroring/control/recording with scrcpy, network scan, virtual remote, text input, screenshots, box status (RAM, storage, temperature, Wi-Fi). Batch APK install and *disable ADB when done* are included but **not tested yet**.
+- **Heat:** FLauncher's *app highlight animation* kept a S905W stick at 87 °C; disabling it dropped it to 65 °C. The script disables it (root) or tells the technician to. An HDMI extender helps too.
 - Each run writes `salida\<model>_<date>\` with the report, a backup and a box-specific `restaurar.bat` (undo).
 
-Usage: run `descargas.bat` once (online), enable ADB on the box, then double-click `INICIAR.bat`, or run `optimizar.bat <ip> [--diagnostico] [--perfil file] [--modo-seguro]`. Use at your own risk (see [AVISO.md](AVISO.md)). MIT license.
+Usage: run `descargas.bat` once (online), enable ADB on the box, then double-click `INICIAR.bat` (menu), or run `optimizar.bat <ip> [--diagnostico] [--perfil file] [--modo-seguro]`. Use at your own risk (see [AVISO.md](AVISO.md)). MIT license.

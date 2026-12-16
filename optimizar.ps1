@@ -60,7 +60,8 @@ for ($i = 0; $i -lt $argv.Count; $i++) {
 if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
 
 # ---------------------------------------------------------------- herramientas y marca
-$Adb = @((Join-Path $Raiz "herramientas\platform-tools\adb.exe"), (Join-Path $Raiz "platform-tools\adb.exe")) | Where-Object { Test-Path $_ } | Select-Object -First 1
+. (Join-Path $Raiz "lib\comun.ps1")
+$Adb = Buscar-Adb
 $ApkSmartTube = Join-Path $Raiz "herramientas\apks\smarttube.apk"
 $ApkFLauncher = Join-Path $Raiz "herramientas\apks\flauncher-0.18.0.apk"
 $Marca = [ordered]@{ nombre = "Optimizador TV Box"; fondo = "fondo.png"; paquete_perfil = "para_crear_perfil.zip"; zona_horaria = "America/Argentina/Buenos_Aires" }
@@ -81,9 +82,11 @@ if (-not $Adb) {
 while (-not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) {
     Write-Host ""
     Info "¿Cuál es la IP del TV Box? La ves en el box: Ajustes > Red (o Acerca de > Estado). Ejemplo: 192.168.1.50"
+    Info "Si no la sabés, apretá Enter y la busco en la red."
     $Ip = Read-Host "  IP del box"
     if ($null -eq $Ip) { exit 1 }
     $Ip = $Ip.Trim()
+    if (-not $Ip) { $Ip = Elegir-Box $Adb $Puerto; if (-not $Ip) { continue } }
     if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
     if (-not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) { Aviso "Eso no parece una IP. Tiene que ser 4 números separados por puntos." }
 }
@@ -352,6 +355,21 @@ if ($flOk) {
         Sh "input keyevent KEYCODE_HOME" | Out-Null; Start-Sleep 10    # primer arranque: FLauncher crea su base de datos
         Guardar-Restaurar
 
+        # IMPORTANTE: la "animación de resaltado" de FLauncher redibuja la pantalla sin parar. En boxes de gama baja
+        # (probado en Amlogic S905W) usa 55-90 % de un núcleo con el menú quieto y lleva el CPU a 85-89 °C.
+        # Desactivada: 1-3 % de CPU y ~65 °C. También se apagan la analítica y los informes de errores de FLauncher.
+        $prefsFl = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>`n<map>`n    <boolean name=`"flutter.app_highlight_animation_enabled`" value=`"false`" />`n    <boolean name=`"flutter.analytics_enabled`" value=`"false`" />`n    <boolean name=`"flutter.crash_reports_enabled`" value=`"false`" />`n</map>`n"
+        if ($tieneRoot) {
+            $tmpP = Join-Path $env:TEMP "fsp_$([guid]::NewGuid().ToString('N')).xml"; [IO.File]::WriteAllText($tmpP, $prefsFl)
+            & $Adb -s $Dev push $tmpP /data/local/tmp/fsp.xml *> $null; Remove-Item $tmpP
+            $r = Sh "su -c 'am force-stop me.efesser.flauncher; D=/data/data/me.efesser.flauncher/shared_prefs; U=`$(stat -c %u /data/data/me.efesser.flauncher); mkdir -p `$D; cp /data/local/tmp/fsp.xml `$D/FlutterSharedPreferences.xml; chown -R `$U:`$U `$D; chmod 660 `$D/FlutterSharedPreferences.xml; restorecon -R `$D; rm /data/local/tmp/fsp.xml; grep -c highlight `$D/FlutterSharedPreferences.xml'"
+            if ($r -match '1') { Ok "Animación de resaltado de FLauncher desactivada (evita que el box se recaliente)." } else { Aviso "No pude desactivar la animación de resaltado: hacelo a mano (ver abajo)." }
+            Sh "input keyevent KEYCODE_HOME" | Out-Null
+        } else {
+            Aviso "IMPORTANTE: en FLauncher entrá al engranaje (Ajustes) y DESACTIVÁ la animación de resaltado de apps (App highlight animation)."
+            Info "Si no, FLauncher usa mucho CPU con el menú quieto y el box se calienta."
+        }
+
         # Fondo
         if (Test-Path $Fondo) {
             $tam = if ((Sh "wm size") -match '(\d+)x(\d+)\s*$') { @([int]$Matches[1], [int]$Matches[2]) } else { @(1920, 1080) }
@@ -430,4 +448,6 @@ Titulo "Terminado"
 Ok "Informe para el cliente: $(Join-Path $Informe 'informe_cliente.html')"
 Ok "Informe técnico:        $(Join-Path $Informe 'tecnico.txt')"
 Ok "Para deshacer:          $Rest"
+# Seguridad: ofrecer desactivar la depuración (por defecto Sí)
+if (Ofrecer-DesactivarDepuracion $Adb $Dev) { Anotar "Se desactivó la depuración (ADB) para que nadie pueda controlar el equipo por la red."; & (Join-Path $Raiz "lib\diagnostico.ps1") -RegenerarHtml $Informe | Out-Null }
 Salir 0
