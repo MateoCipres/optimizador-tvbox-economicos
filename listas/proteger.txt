@@ -1,0 +1,30 @@
+# Paquetes que el script NUNCA toca (ni desinstala, ni oculta, ni deshabilita).
+# "kw:" = palabra clave (si aparece en el nombre del paquete, se protege).
+# "pkg:" = paquete exacto.
+# Además se protegen siempre: el launcher original del box, todo lo que coincida con
+# listas/juegos_keywords.txt y todas las apps de sistema (el script nunca desinstala apps de sistema).
+# REGLA DE ORO: lo que no está en un perfil o en malware_conocido.txt (nivel 1) es DESCONOCIDO y NO se toca.
+kw:launcher
+kw:inputmethod
+kw:keyboard
+kw:ime
+kw:superuser
+kw:magisk
+kw:settings
+kw:systemui
+kw:provider
+kw:gms
+kw:gsf
+kw:vending
+kw:webview
+kw:packageinstaller
+pkg:android
+pkg:com.android.shell
+pkg:com.netflix.mediaclient
+pkg:org.smarttube.stable
+pkg:org.smarttube.beta
+pkg:me.efesser.flauncher
+pkg:com.esaba.downloader
+# Malware que corre como UID system y maneja el control/mouse: NO tocar (puede romper el control remoto).
+# Solo bloquear sus servidores en el router.
+pkg:com.master.accessibility

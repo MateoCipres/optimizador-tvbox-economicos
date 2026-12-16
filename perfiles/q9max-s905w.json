@@ -1,0 +1,59 @@
+{
+  "nombre": "Game TV Stick Q9 Max (GameBox) - Amlogic S905W p212",
+  "version_perfil": 1,
+  "probado": "2026-12-16",
+  "coincide": {
+    "modelo": "Game-Box",
+    "device": "p212",
+    "plataforma": "gxl",
+    "fingerprint_contiene": "Amlogic/p212/p212:7.1.2"
+  },
+  "resumen": "Stick de juegos con frontend GameBox (com.nj.boxui) y ROMs en micro SD. Dice Android 12.1 y 2 GB; en realidad es Android 7.1.2 (SDK 25), ~1 GB de RAM, build userdebug/test-keys con root abierto.",
+  "ajustes": {
+    "animaciones": 0.5,
+    "hora_automatica": true,
+    "zona_horaria": "America/Argentina/Buenos_Aires"
+  },
+  "desinstalar_apps_usuario": [
+    { "paquete": "com.master.xmessage", "que_es": "App de mensajes/publicidad instalada sola por el malware de sistema" },
+    { "paquete": "com.master.tv.market", "que_es": "Tienda china que instala apps" },
+    { "paquete": "com.android.mgstv", "que_es": "IPTV 'Brasil IPTV' disfrazada con nombre de sistema" }
+  ],
+  "ocultar_en_flauncher": [
+    { "paquete": "com.charon.rocketfly", "que_es": "Clean Up (UID system, el launcher original lo llama: NO desinstalar)" },
+    { "paquete": "com.google.android.youtube.tv", "que_es": "YouTube viejo (el launcher original lo referencia; se usa SmartTube)" },
+    { "paquete": "com.android.gallery3d", "que_es": "Galería (de sistema, acceso del launcher original)" },
+    { "paquete": "com.droidlogic.miracast", "que_es": "Miracast (de sistema, UID system)" },
+    { "paquete": "com.android.music", "que_es": "Música (de sistema, acceso del launcher original)" }
+  ],
+  "proteger": [
+    "com.nj.boxui", "com.vrt.test", "com.vrt.varc", "com.vrt.vn64", "com.vrt.vpsp",
+    "com.androidemu.gbc", "com.androidemu.gens", "com.androidemu.nes", "com.androidemu.psx", "com.androidemu.snes",
+    "com.moba.gba", "com.droidlogic.mboxlauncher", "com.master.apps", "com.master.accessibility", "com.fb",
+    "com.charon.rocketfly", "com.koushikdutta.superuser"
+  ],
+  "instalar": {
+    "smarttube": true,
+    "flauncher": {
+      "instalar": true,
+      "predeterminado": true,
+      "favoritos": ["com.nj.boxui", "org.smarttube.stable", "com.netflix.mediaclient", "com.android.vending"],
+      "fondo_desde_marca": true
+    }
+  },
+  "sin_animacion_arranque": {
+    "aplicar": true,
+    "requiere": "root + ro.debuggable=1 + service.bootvideo=1 en build.prop",
+    "local_prop": ["service.bootvideo=0", "debug.sf.nobootanimation=1"]
+  },
+  "observaciones": [
+    "Malware de fábrica: com.master.accessibility, escondido en /system/app/NetflixMouseL. Corre como UID system, está ofuscado (Jiagu), se autoactualiza, instala apps solo y re-habilita lo deshabilitado. Declara RemoteMouseService, el puntero del control que usa Netflix (versión tablet). NO se puede quitar sin riesgo para el control: no se toca. Bloquear 8.138.18.183 y 123.207.77.74 en el router.",
+    "pm disable-user NO persiste en este box: al reiniciar todo vuelve a habilitarse. Por eso solo se desinstalan apps de usuario (con backup) y lo de sistema se oculta en FLauncher.",
+    "/system/preinstall reinstala TvMarket y Magis (IPTV) después de un factory reset.",
+    "Netflix 8.143.5 preinstalado es la versión de tablet: abre, pide actualizar y llega al login. Widevine L3 (sin certificación): calidad SD como máximo.",
+    "El launcher original (com.droidlogic.mboxlauncher) no tiene servicio de wallpaper: el fondo propio se pone con FLauncher.",
+    "El cartel GAMER abre com.nj.boxui (GameBox); los emuladores son com.vrt.* y com.androidemu.*. Las ROMs y los saves están en la micro SD: no se tocan.",
+    "RAM física 1 GB (según /proc/iomem); MemTotal está falseado a 2 GB.",
+    "Los emuladores crean sus archivos de configuración por defecto en la memoria interna al abrirse por primera vez (normal)."
+  ]
+}

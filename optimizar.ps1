@@ -1,0 +1,433 @@
+﻿# optimizador-tvbox-economicos - script principal (Windows PowerShell 5.1, sin instalar nada, sin administrador)
+#
+# Uso (también lo llama INICIAR.bat, que pregunta la IP):
+#   optimizar.bat                         -> pregunta la IP; diagnóstico + plan + confirmación
+#   optimizar.bat 192.168.1.50            -> igual, con la IP
+#   optimizar.bat 192.168.1.50 --diagnostico            -> SOLO diagnóstico (no cambia nada)
+#   optimizar.bat 192.168.1.50 --perfil perfiles\q9max-s905w.json
+#   optimizar.bat 192.168.1.50 --modo-seguro            -> ignora perfiles (solo lo básico, sin root)
+#   Opcionales: --caja-android "Android 12" --caja-ram "4 GB" --caja-almacenamiento "64 GB"  (lo que dice la caja, para el informe)
+#
+# REGLAS FIJAS (no se pueden desactivar):
+#   - Siempre empieza con el DIAGNÓSTICO (solo lectura) y muestra el plan antes de cambiar algo.
+#   - Pide confirmación (S/N) antes de cada paso crítico y hace backup antes de cada cambio.
+#   - NUNCA desinstala apps de sistema, NUNCA usa "pm clear", "disable-user", factory reset ni flasheo.
+#   - NUNCA escribe en la micro SD / almacenamiento externo ni en /system.
+#   - NUNCA toca juegos/emuladores (listas\juegos_keywords.txt), el launcher original, lo protegido
+#     (listas\proteger.txt) ni paquetes desconocidos.
+#   - Root y /data/local.prop solo con un perfil que coincida con el box. En modo seguro, nunca.
+#   - Genera salida\<modelo>_<fecha>\ con informe, backup, restaurar.bat y log.
+
+$ErrorActionPreference = "Continue"
+$Raiz = Split-Path -Parent $MyInvocation.MyCommand.Path
+$argv = @($args)
+
+# ---------------------------------------------------------------- utilidades de pantalla
+function Titulo($t) { Write-Host ""; Write-Host ("=" * 70) -ForegroundColor DarkCyan; Write-Host "  $t" -ForegroundColor Cyan; Write-Host ("=" * 70) -ForegroundColor DarkCyan }
+function Ok($t)    { Write-Host "  [OK] $t" -ForegroundColor Green }
+function Aviso($t) { Write-Host "  [!]  $t" -ForegroundColor Yellow }
+function Mal($t)   { Write-Host "  [X]  $t" -ForegroundColor Red }
+function Info($t)  { Write-Host "       $t" }
+function Preguntar([string]$t) {
+    for ($intento = 0; $intento -lt 5; $intento++) {
+        $r = Read-Host "  $t (S/N)"
+        if ($null -eq $r) { return $false }          # sin teclado / entrada cortada: se toma como NO
+        $r = $r.Trim().ToLower()
+        if ($r -in 's','si','sí','y') { return $true }
+        if ($r -in 'n','no') { return $false }
+        Write-Host "  Respondé S (sí) o N (no)." -ForegroundColor Yellow
+    }
+    return $false
+}
+function Salir([int]$codigo) { try { Stop-Transcript | Out-Null } catch {}; exit $codigo }
+
+# ---------------------------------------------------------------- argumentos
+$Ip = ""; $Puerto = 5555; $PerfilArg = ""; $SoloDiag = $false; $ModoSeguro = $false
+$CajaAndroid = ""; $CajaRam = ""; $CajaAlm = ""
+for ($i = 0; $i -lt $argv.Count; $i++) {
+    $a = [string]$argv[$i]
+    if ($a -match '^--?perfil$') { $i++; $PerfilArg = [string]$argv[$i] }
+    elseif ($a -match '^--?ip$') { $i++; $Ip = [string]$argv[$i] }
+    elseif ($a -match '^--?(diagnostico|solo-diagnostico|SoloDiagnostico)$') { $SoloDiag = $true }
+    elseif ($a -match '^--?modo-seguro$') { $ModoSeguro = $true }
+    elseif ($a -match '^--?caja-android$') { $i++; $CajaAndroid = [string]$argv[$i] }
+    elseif ($a -match '^--?caja-ram$') { $i++; $CajaRam = [string]$argv[$i] }
+    elseif ($a -match '^--?caja-almacenamiento$') { $i++; $CajaAlm = [string]$argv[$i] }
+    elseif ($a -match '^(--?ayuda|-h|/\?)$') { Get-Content $MyInvocation.MyCommand.Path -TotalCount 20 | Select-Object -Skip 1; exit 0 }
+    elseif ($a -match '^\d{1,3}(\.\d{1,3}){3}(:\d+)?$') { $Ip = $a }
+    else { Write-Host "Opción desconocida: $a (usá --ayuda)" -ForegroundColor Yellow }
+}
+if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
+
+# ---------------------------------------------------------------- herramientas y marca
+$Adb = @((Join-Path $Raiz "herramientas\platform-tools\adb.exe"), (Join-Path $Raiz "platform-tools\adb.exe")) | Where-Object { Test-Path $_ } | Select-Object -First 1
+$ApkSmartTube = Join-Path $Raiz "herramientas\apks\smarttube.apk"
+$ApkFLauncher = Join-Path $Raiz "herramientas\apks\flauncher-0.18.0.apk"
+$Marca = [ordered]@{ nombre = "Optimizador TV Box"; fondo = "fondo.png"; paquete_perfil = "para_crear_perfil.zip"; zona_horaria = "America/Argentina/Buenos_Aires" }
+$fm = Join-Path $Raiz "marca\marca.json"
+if (Test-Path $fm) { try { $j = Get-Content -Raw -Encoding UTF8 $fm | ConvertFrom-Json; foreach ($p in $j.PSObject.Properties) { if ($p.Value) { $Marca[$p.Name] = $p.Value } } } catch { Aviso "marca\marca.json tiene un error de formato: se ignora." } }
+$Fondo = Join-Path $Raiz ("marca\" + $Marca.fondo)
+
+Titulo "$($Marca.nombre) - Optimizador de TV Box"
+Info "Este programa NUNCA borra juegos, ROMs ni partidas, y no toca la tarjeta de memoria."
+Info "Primero revisa el equipo sin cambiar nada. Antes de cada cambio te pregunta."
+if (-not $Adb) {
+    Mal "No encuentro la herramienta adb (carpeta herramientas\platform-tools)."
+    Info "Solución: con internet, ejecutá descargas.bat una vez. Si estás en un pendrive, copiá la carpeta completa de nuevo."
+    Read-Host "  Apretá Enter para salir"; exit 1
+}
+
+# ---------------------------------------------------------------- IP
+while (-not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) {
+    Write-Host ""
+    Info "¿Cuál es la IP del TV Box? La ves en el box: Ajustes > Red (o Acerca de > Estado). Ejemplo: 192.168.1.50"
+    $Ip = Read-Host "  IP del box"
+    if ($null -eq $Ip) { exit 1 }
+    $Ip = $Ip.Trim()
+    if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
+    if (-not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) { Aviso "Eso no parece una IP. Tiene que ser 4 números separados por puntos." }
+}
+$Dev = "${Ip}:$Puerto"
+
+function Sh([string]$cmd) { (& $Adb -s $Dev shell $cmd 2>$null | Out-String).Trim() }
+function Lista([string]$cmd) { @((Sh $cmd) -split "`n" | ForEach-Object { $_.Trim() -replace '^package:','' } | Where-Object { $_ }) }
+function EstadoAdb { $l = (& $Adb devices 2>$null) | Where-Object { $_ -match "^$([regex]::Escape($Dev))\s+(\S+)" }; if ($l) { ($l -split '\s+')[1] } else { "" } }
+function PuertoAbierto([string]$h, [int]$p) {
+    try { $c = New-Object System.Net.Sockets.TcpClient; $r = $c.BeginConnect($h, $p, $null, $null); $ok = $r.AsyncWaitHandle.WaitOne(3000) -and $c.Connected; $c.Close(); $ok } catch { $false }
+}
+
+# ---------------------------------------------------------------- conexión (con ayuda ante cada error)
+function Conectar {
+    Titulo "Conectando con el box ($Dev)"
+    & $Adb start-server *> $null
+    if (-not (PuertoAbierto $Ip $Puerto)) {
+        $responde = Test-Connection -ComputerName $Ip -Count 2 -Quiet -ErrorAction SilentlyContinue
+        if (-not $responde) {
+            Mal "No encuentro ningún equipo en $Ip."
+            Info "1) Fijate que la PC y el box estén conectados al MISMO router/Wi-Fi."
+            Info "2) Revisá la IP en el box (Ajustes > Red). Puede cambiar si el box se reinició."
+            Info "3) Si el box está apagado o en reposo, encendelo y volvé a intentar."
+            return $false
+        }
+        Mal "El box responde, pero no tiene activada la 'depuración por red' (ADB)."
+        Info "Activala así (detalle con fotos en GUIA_TECNICOS.html):"
+        Info "  a) Ajustes > Preferencias del dispositivo > Información (o 'Acerca de')."
+        Info "  b) Tocá 7 veces 'Compilación' / 'Número de compilación' hasta que diga 'Ya sos desarrollador'."
+        Info "  c) Volvé a Ajustes > Opciones de desarrollador y activá 'Depuración USB' y, si existe, 'Depuración por red / ADB por red'."
+        Info "  d) En Android 11 o más nuevo puede aparecer 'Depuración inalámbrica' con código de vinculación."
+        if (Preguntar "¿El box muestra 'Depuración inalámbrica' con un CÓDIGO de vinculación?") {
+            $pp = (Read-Host "  Escribí IP:PUERTO que aparece junto al código (ej. 192.168.1.50:37123)").Trim()
+            $cod = (Read-Host "  Escribí el código de 6 números").Trim()
+            & $Adb pair $pp $cod | Out-Host
+            $pc = (Read-Host "  Ahora escribí el PUERTO de conexión que muestra la pantalla principal de 'Depuración inalámbrica' (ej. 41234)").Trim()
+            if ($pc -match '^\d+$') { $script:Puerto = [int]$pc; $script:Dev = "${Ip}:$pc" }
+        } else { return $false }
+    }
+    & $Adb connect $Dev | Out-Null
+    $avisado = $false
+    for ($i = 0; $i -lt 30; $i++) {
+        $e = EstadoAdb
+        if ($e -eq "device") { Ok "Conectado."; return $true }
+        if ($e -eq "unauthorized" -and -not $avisado) {
+            Aviso "MIRÁ LA TV: tiene que aparecer el cartel '¿Permitir depuración USB?'."
+            Info "Marcá 'Permitir siempre desde esta computadora' y elegí 'Aceptar' con el control. Te espero hasta 2 minutos..."
+            $avisado = $true
+        }
+        if ($e -eq "offline" -or -not $e) { & $Adb disconnect $Dev *> $null; & $Adb connect $Dev *> $null }
+        Start-Sleep 4
+    }
+    Mal "No se pudo autorizar la conexión."
+    Info "Si el cartel nunca apareció: en Opciones de desarrollador desactivá y volvé a activar 'Depuración USB',"
+    Info "tocá 'Revocar autorizaciones de depuración USB' y ejecutá INICIAR de nuevo. Si sigue igual, reiniciá el box."
+    Info "Si apretaste 'Cancelar' por error, ejecutá INICIAR de nuevo: el cartel vuelve a salir."
+    return $false
+}
+if (-not (Conectar)) { Read-Host "`n  Apretá Enter para salir"; exit 1 }
+
+# ---------------------------------------------------------------- carpeta de salida
+$modelo = Sh "getprop ro.product.model"; if (-not $modelo) { $modelo = "box" }
+$Out = Join-Path $Raiz ("salida\" + ($modelo -replace '[^\w\-]','_') + "_" + (Get-Date -Format "yyyyMMdd_HHmmss"))
+$Bk = Join-Path $Out "backup"
+New-Item -ItemType Directory -Force (Join-Path $Out "informe"), (Join-Path $Bk "apks") | Out-Null
+Start-Transcript -Path (Join-Path $Out "log.txt") | Out-Null
+
+# ---------------------------------------------------------------- 1. DIAGNÓSTICO (solo lectura)
+Titulo "Paso 1: diagnóstico (solo lectura, no cambia nada)"
+$diag = & (Join-Path $Raiz "lib\diagnostico.ps1") -Ip $Ip -Puerto $Puerto -Salida (Join-Path $Out "informe") -CajaAndroid $CajaAndroid -CajaRam $CajaRam -CajaAlmacenamiento $CajaAlm | Select-Object -Last 1
+if (-not $diag -or -not $diag.Carpeta) { Mal "El diagnóstico falló. No se hizo ningún cambio."; Salir 1 }
+$Informe = $diag.Carpeta
+Ok "Informe técnico y del cliente en: $Informe"
+
+# Backup de estado (antes de cualquier cambio)
+$todos = Lista "pm list packages -u"; $desh = Lista "pm list packages -d"; $sist = Lista "pm list packages -s"
+$todos | Sort-Object | ForEach-Object { "{0}`t{1}`t{2}" -f $_, $(if ($desh -contains $_) {'deshabilitado'} else {'habilitado'}), $(if ($sist -contains $_) {'sistema'} else {'usuario'}) } |
+    Set-Content -Encoding UTF8 (Join-Path $Bk "paquetes_original.txt")
+$orig = [ordered]@{
+    window_animation_scale = Sh "settings get global window_animation_scale"
+    transition_animation_scale = Sh "settings get global transition_animation_scale"
+    animator_duration_scale = Sh "settings get global animator_duration_scale"
+    auto_time = Sh "settings get global auto_time"; auto_time_zone = Sh "settings get global auto_time_zone"
+    zona_horaria = Sh "getprop persist.sys.timezone"; launcher = $diag.Launcher
+}
+$orig | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $Bk "ajustes_originales.json")
+
+# ---------------------------------------------------------------- 2. perfil
+function Coincide($p) {
+    $c = $p.coincide; if (-not $c) { return $false }
+    if ($c.modelo -and $c.modelo -ne $diag.Modelo) { return $false }
+    if ($c.device -and $c.device -ne $diag.Device) { return $false }
+    if ($c.plataforma -and $c.plataforma -ne $diag.Plataforma) { return $false }
+    if ($c.fingerprint_contiene -and -not $diag.Fingerprint.Contains($c.fingerprint_contiene)) { return $false }
+    return $true
+}
+$Perfil = $null
+if ($PerfilArg -and -not $ModoSeguro) {
+    $pf = @($PerfilArg, (Join-Path $Raiz $PerfilArg), (Join-Path $Raiz "perfiles\$PerfilArg"), (Join-Path $Raiz "perfiles\$PerfilArg.json")) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $pf) { Aviso "No encuentro el perfil '$PerfilArg'. Sigo en modo seguro." }
+    else {
+        $p = Get-Content -Raw -Encoding UTF8 $pf | ConvertFrom-Json
+        if (Coincide $p) { $Perfil = $p }
+        else { Aviso "El perfil '$($p.nombre)' NO coincide con este box (modelo/placa distintos)."; if (Preguntar "¿Usarlo igual? (NO recomendado: respondé N si dudás)") { $Perfil = $p } }
+    }
+} elseif (-not $ModoSeguro) {
+    foreach ($f in (Get-ChildItem (Join-Path $Raiz "perfiles") -Filter *.json -ErrorAction SilentlyContinue)) {
+        try { $p = Get-Content -Raw -Encoding UTF8 $f.FullName | ConvertFrom-Json } catch { continue }
+        if (Coincide $p) { $Perfil = $p; break }
+    }
+}
+$Seguro = -not $Perfil
+Titulo "Paso 2: tipo de box"
+if ($Perfil) { Ok "Box reconocido: $($Perfil.nombre)"; $Perfil.observaciones | ForEach-Object { Info "- $_" } }
+else {
+    Aviso "Este box no coincide con ningún perfil conocido: se usa el MODO SEGURO."
+    Info "Modo seguro = diagnóstico, ajustes, quitar apps basura de usuario conocidas, SmartTube y FLauncher (opcional)."
+    Info "Nada de root ni cambios avanzados."
+    $zip = Join-Path $Out $Marca.paquete_perfil
+    # Copia sin la IP de la red de la casa/local antes de comprimir (privacidad)
+    $tmpZ = Join-Path $env:TEMP "perfil_$([guid]::NewGuid().ToString('N'))"; New-Item -ItemType Directory $tmpZ | Out-Null
+    foreach ($f in @((Join-Path $Informe "tecnico.txt"), (Join-Path $Informe "datos.json"), (Join-Path $Bk "paquetes_original.txt"))) {
+        if (Test-Path $f) { (Get-Content -Raw -Encoding UTF8 $f) -replace [regex]::Escape($Ip), 'IP-OCULTA' | Set-Content -Encoding UTF8 (Join-Path $tmpZ (Split-Path $f -Leaf)) }
+    }
+    Compress-Archive -Force -Path (Join-Path $tmpZ '*') -DestinationPath $zip
+    Remove-Item -Recurse -Force $tmpZ
+    Ok "Generé $(Split-Path $zip -Leaf): mandalo para que se cree el perfil de este box (ver CONTRIBUIR.md)."
+    Info "Ubicación: $zip"
+}
+if ($SoloDiag) { Ok "Modo solo diagnóstico: no se cambió nada."; Info "Abrí el informe del cliente: $(Join-Path $Informe 'informe_cliente.html')"; Salir 0 }
+
+# ---------------------------------------------------------------- protección
+$prot = Get-Content -Encoding UTF8 (Join-Path $Raiz "listas\proteger.txt") | Where-Object { $_ -and -not $_.StartsWith('#') }
+$kwProt = @($prot | Where-Object { $_.StartsWith('kw:') } | ForEach-Object { $_.Substring(3).ToLower() })
+$pkProt = @($prot | Where-Object { $_.StartsWith('pkg:') } | ForEach-Object { $_.Substring(4) })
+$kwJuegos = @(Get-Content -Encoding UTF8 (Join-Path $Raiz "listas\juegos_keywords.txt") | Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object { $_.Trim().ToLower() })
+if ($Perfil -and $Perfil.proteger) { $pkProt += @($Perfil.proteger) }
+$launcherPkg = ($diag.Launcher -split '/')[0]
+function Protegido([string]$p) {
+    $l = $p.ToLower()
+    if ($pkProt -contains $p -or $p -eq $launcherPkg) { return $true }
+    foreach ($k in ($kwProt + $kwJuegos)) { if ($l.Contains($k)) { return $true } }
+    return $false
+}
+function EsAppDeUsuario([string]$p) {
+    $d = Sh "dumpsys package $p | grep -E 'codePath=|pkgFlags='"
+    $paths = @([regex]::Matches($d, 'codePath=(\S+)') | ForEach-Object { $_.Groups[1].Value })
+    return ($paths.Count -gt 0) -and (@($paths | Where-Object { $_ -notmatch '^/data/app/' }).Count -eq 0) -and ($d -notmatch 'SYSTEM')
+}
+
+# ---------------------------------------------------------------- 3. plan
+$tieneRoot = [bool]$diag.Root -and -not $Seguro
+$sqlite = $tieneRoot -and ((Sh "ls /system/xbin/sqlite3 /system/bin/sqlite3 2>/dev/null") -ne "")
+$ajustes = if ($Perfil -and $Perfil.ajustes) { $Perfil.ajustes } else { [pscustomobject]@{ animaciones = 0.5; hora_automatica = $true; zona_horaria = $Marca.zona_horaria } }
+$aDesinstalar = @()
+$fuente = if ($Perfil) { @($Perfil.desinstalar_apps_usuario) } else {
+    @(Get-Content -Encoding UTF8 (Join-Path $Raiz "listas\malware_conocido.txt") | Where-Object { $_ -and -not $_.StartsWith('#') } |
+      ForEach-Object { $c = $_.Split('|'); if ($c[0] -eq 'pkg' -and [int]$c[3] -eq 1) { [pscustomobject]@{ paquete = $c[1]; que_es = $c[2] } } })
+}
+foreach ($x in $fuente) {
+    if (-not ($todos -contains $x.paquete)) { continue }
+    if (Protegido $x.paquete) { Info "Protegido, no se toca: $($x.paquete)"; continue }
+    if (-not (EsAppDeUsuario $x.paquete)) { Info "Es de sistema, no se desinstala: $($x.paquete)"; continue }
+    $aDesinstalar += $x
+}
+$smartOk = (Test-Path $ApkSmartTube) -and -not ($todos -contains 'org.smarttube.stable')
+$flOk = Test-Path $ApkFLauncher
+$flCfg = if ($Perfil -and $Perfil.instalar) { $Perfil.instalar.flauncher } else { $null }
+$ocultar = if ($Perfil -and $sqlite) { @($Perfil.ocultar_en_flauncher | Where-Object { $todos -contains $_.paquete }) } else { @() }
+$localProp = $tieneRoot -and $Perfil.sin_animacion_arranque.aplicar -and ((Sh "getprop ro.debuggable") -eq "1")
+
+Titulo "Paso 3: plan propuesto"
+Info "1. Ajustes: animaciones a $($ajustes.animaciones)x, hora automática, zona $($ajustes.zona_horaria)."
+if ($aDesinstalar.Count) { Info "2. Desinstalar apps basura de usuario (con backup del APK):"; $aDesinstalar | ForEach-Object { Info "     - $($_.paquete): $($_.que_es)" } } else { Info "2. No hay apps basura de usuario conocidas para quitar." }
+Info "3. Instalar SmartTube (YouTube sin publicidad): $(if ($smartOk) {'opcional'} elseif ($todos -contains 'org.smarttube.stable') {'ya está instalado'} else {'no disponible (falta el APK en herramientas)'})"
+Info "4. Instalar FLauncher (launcher alternativo con fondo propio): $(if ($flOk) {'opcional'} else {'no disponible'})"
+if ($ocultar.Count) { Info "     y ocultar en FLauncher: $(($ocultar | ForEach-Object { $_.paquete }) -join ', ')" }
+if ($localProp) { Info "5. Quitar el video/animación de arranque con /data/local.prop (reversible)." }
+Info "Al final: reinicio y verificación. Todo queda en: $Out"
+if (-not (Preguntar "¿Empezamos con el plan? Te voy a preguntar antes de cada paso")) { Ok "No se cambió nada."; Salir 0 }
+
+# ---------------------------------------------------------------- restaurar.bat y limpieza
+$Rest = Join-Path $Out "restaurar.bat"
+$restL = New-Object System.Collections.Generic.List[string]
+$restL.Add("@echo off"); $restL.Add("rem Deshace lo que hizo optimizar.ps1 en este box ($modelo). Generado $(Get-Date -Format 'yyyy-MM-dd HH:mm').")
+$restL.Add("set ADB=`"%~dp0..\..\herramientas\platform-tools\adb.exe`""); $restL.Add("set /p IP=IP del box (Enter = $Ip): "); $restL.Add("if `"%IP%`"==`"`" set IP=$Ip")
+$restL.Add("set DEV=%IP%:$Puerto"); $restL.Add("%ADB% connect %DEV%")
+function Guardar-Restaurar { ($restL + @("echo Listo. Reinicia el box: %ADB% -s %DEV% reboot", "pause")) | Set-Content -Encoding ASCII $Rest }
+$Limp = Join-Path $Informe "limpieza.txt"
+function Anotar([string]$s) { Add-Content -Encoding UTF8 $Limp $s }
+$n = 0; function NuevaEtiqueta { $script:n++; "paso$($script:n)" }
+
+# ---------------------------------------------------------------- 4. ajustes
+Titulo "Ajustes"
+foreach ($k in "window_animation_scale","transition_animation_scale","animator_duration_scale") { Sh "settings put global $k $($ajustes.animaciones)" | Out-Null; $v = if ($orig[$k] -and $orig[$k] -ne 'null') { $orig[$k] } else { "1" }; $restL.Add("%ADB% -s %DEV% shell settings put global $k $v") }
+if ($ajustes.hora_automatica) { Sh "settings put global auto_time 1" | Out-Null }
+if ($ajustes.zona_horaria -and (Sh "getprop persist.sys.timezone") -ne $ajustes.zona_horaria) {
+    Sh "settings put global auto_time_zone 0" | Out-Null
+    Sh "service call alarm 3 s16 $($ajustes.zona_horaria)" | Out-Null
+    if ((Sh "getprop persist.sys.timezone") -ne $ajustes.zona_horaria -and $tieneRoot) { Sh "su -c 'service call alarm 3 s16 $($ajustes.zona_horaria)'" | Out-Null }
+}
+$zona = Sh "getprop persist.sys.timezone"
+if ($zona -eq $ajustes.zona_horaria) { Ok "Animaciones $($ajustes.animaciones)x, hora automática, zona $zona." } else { Ok "Animaciones $($ajustes.animaciones)x y hora automática."; Aviso "La zona horaria hay que ponerla a mano: Ajustes > Fecha y hora > Zona horaria." }
+Anotar "Animaciones del sistema más rápidas y fecha/hora automáticas."
+Guardar-Restaurar
+
+# ---------------------------------------------------------------- 5. desinstalar apps basura de usuario
+if ($aDesinstalar.Count) {
+    Titulo "Quitar apps basura de usuario"
+    $aDesinstalar | ForEach-Object { Info "- $($_.paquete): $($_.que_es)" }
+    if (Preguntar "¿Desinstalar estas $($aDesinstalar.Count) apps? (antes se guarda una copia de cada una)") {
+        foreach ($x in $aDesinstalar) {
+            if (-not (EsAppDeUsuario $x.paquete) -or (Protegido $x.paquete)) { Aviso "Salteo $($x.paquete) (no es app de usuario o está protegida)."; continue }
+            $apk = ((Sh "pm path $($x.paquete)") -split "`n" | Select-Object -First 1) -replace '^package:',''
+            $dst = Join-Path $Bk "apks\$($x.paquete).apk"
+            & $Adb -s $Dev pull $apk $dst *> $null
+            if (-not ((Test-Path $dst) -and (Get-Item $dst).Length -gt 0)) { Mal "No pude guardar la copia de $($x.paquete): NO se desinstala."; continue }
+            $r = Sh "pm uninstall $($x.paquete)"
+            if ($r -match 'Success') { Ok "Quitada: $($x.paquete)"; Anotar "Se quitó: $($x.que_es)."; $restL.Add("rem Reinstalar $($x.paquete) (no recomendado):"); $restL.Add("rem %ADB% -s %DEV% install `"%~dp0backup\apks\$($x.paquete).apk`"") }
+            else { Mal "No se pudo quitar $($x.paquete): $r" }
+        }
+        Guardar-Restaurar
+    }
+}
+
+# ---------------------------------------------------------------- 6. SmartTube
+if ($smartOk) {
+    Titulo "SmartTube"
+    if (Preguntar "¿Instalar SmartTube (YouTube para TV sin publicidad)?") {
+        $r = (& $Adb -s $Dev install $ApkSmartTube 2>&1 | Out-String)
+        if ($r -match 'Success') { Ok "SmartTube instalado."; Anotar "Se instaló SmartTube (YouTube sin publicidad)."; $restL.Add("choice /M `"Desinstalar SmartTube`""); $restL.Add("if not errorlevel 2 %ADB% -s %DEV% shell pm uninstall org.smarttube.stable") }
+        else { Mal "No se pudo instalar SmartTube: $r" }
+        Guardar-Restaurar
+    }
+}
+
+# ---------------------------------------------------------------- 7. FLauncher (+ fondo, favoritos, ocultar)
+function Achicar-Imagen([string]$src, [string]$dst, [int]$w, [int]$h) {
+    Add-Type -AssemblyName System.Drawing
+    $img = [System.Drawing.Image]::FromFile($src); $bmp = New-Object System.Drawing.Bitmap $w, $h; $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.InterpolationMode = 'HighQualityBicubic'; $g.PixelOffsetMode = 'HighQuality'
+    $r = [math]::Min($img.Width / $w, $img.Height / $h); $sw = [int]($w * $r); $sh = [int]($h * $r)
+    $g.DrawImage($img, (New-Object System.Drawing.Rectangle 0, 0, $w, $h), (New-Object System.Drawing.Rectangle ([int](($img.Width - $sw) / 2)), ([int](($img.Height - $sh) / 2)), $sw, $sh), [System.Drawing.GraphicsUnit]::Pixel)
+    $bmp.Save($dst, [System.Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $bmp.Dispose(); $img.Dispose()
+}
+function SqlFLauncher([string]$sql) {
+    $tmp = Join-Path $env:TEMP "flauncher_$([guid]::NewGuid().ToString('N')).sql"
+    [IO.File]::WriteAllText($tmp, $sql)
+    & $Adb -s $Dev push $tmp /data/local/tmp/fl.sql *> $null; Remove-Item $tmp
+    $r = Sh "su -c 'am force-stop me.efesser.flauncher; sqlite3 /data/data/me.efesser.flauncher/app_flutter/db.sqlite < /data/local/tmp/fl.sql; rm /data/local/tmp/fl.sql'"
+    return $r
+}
+if ($flOk) {
+    Titulo "FLauncher (launcher alternativo)"
+    Info "El launcher original NO se desinstala: queda en el box y se puede volver con restaurar.bat."
+    $yaFl = $todos -contains 'me.efesser.flauncher'
+    if (Preguntar "¿$(if ($yaFl) {'Configurar'} else {'Instalar'}) FLauncher y ponerlo como pantalla de inicio?") {
+        if (-not $yaFl) { $r = (& $Adb -s $Dev install $ApkFLauncher 2>&1 | Out-String); if ($r -notmatch 'Success') { Mal "No se pudo instalar FLauncher: $r" } }
+        $r = Sh "cmd package set-home-activity me.efesser.flauncher/.MainActivity"
+        if ($r -match 'Success') {
+            Ok "FLauncher es la pantalla de inicio."; Anotar "Se instaló un launcher más liviano y personalizable (FLauncher)."
+            $restL.Add("choice /M `"Volver al launcher original ($($diag.Launcher))`"")
+            $restL.Add("if not errorlevel 2 %ADB% -s %DEV% shell cmd package set-home-activity $($diag.Launcher)")
+            $restL.Add("choice /M `"Desinstalar FLauncher`""); $restL.Add("if not errorlevel 2 %ADB% -s %DEV% shell pm uninstall me.efesser.flauncher")
+        } else { Aviso "No pude ponerlo como predeterminado automáticamente. Apretá HOME en el control y elegí FLauncher > 'Siempre'." }
+        Sh "input keyevent KEYCODE_HOME" | Out-Null; Start-Sleep 10    # primer arranque: FLauncher crea su base de datos
+        Guardar-Restaurar
+
+        # Fondo
+        if (Test-Path $Fondo) {
+            $tam = if ((Sh "wm size") -match '(\d+)x(\d+)\s*$') { @([int]$Matches[1], [int]$Matches[2]) } else { @(1920, 1080) }
+            $chico = Join-Path $env:TEMP "fondo_tvbox.png"; Achicar-Imagen $Fondo $chico $tam[0] $tam[1]
+            if ($tieneRoot -and $Perfil.instalar.flauncher.fondo_desde_marca) {
+                & $Adb -s $Dev push $chico /data/local/tmp/fondo.png *> $null
+                $r = Sh "su -c 'am force-stop me.efesser.flauncher; D=/data/data/me.efesser.flauncher/app_flutter; U=`$(stat -c %u `$D); cp /data/local/tmp/fondo.png `$D/wallpaper && chown `$U:`$U `$D/wallpaper && chmod 600 `$D/wallpaper; restorecon `$D/wallpaper; rm /data/local/tmp/fondo.png; ls `$D/wallpaper'"
+                if ($r -match 'wallpaper') { Ok "Fondo puesto ($($tam[0])x$($tam[1]))."; Anotar "Se puso el fondo de pantalla personalizado." } else { Aviso "No pude poner el fondo automáticamente." }
+            } else {
+                & $Adb -s $Dev push $chico /sdcard/Pictures/fondo.png *> $null
+                Aviso "Fondo copiado a la memoria interna (Imágenes/fondo.png). Ponelo a mano: en FLauncher, engranaje > Wallpaper > elegir imagen."
+            }
+            Remove-Item $chico -ErrorAction SilentlyContinue
+        }
+        # Favoritos y ocultar (solo perfil + root + sqlite3)
+        if ($sqlite -and $flCfg -and $flCfg.favoritos) {
+            $fav = @($flCfg.favoritos | Where-Object { $todos -contains $_ -or $_ -eq 'org.smarttube.stable' })
+            $vals = @(); $o = 0; foreach ($p in $fav) { $vals += "((SELECT id FROM categories WHERE name='Favoritos'), '$p', $o)"; $o++ }
+            $sql = "BEGIN;`n" +
+                   "INSERT INTO categories (name, sort, type, row_height, columns_count, `"order`") SELECT 'Favoritos', 0, 0, 110, 6, -1 WHERE NOT EXISTS (SELECT 1 FROM categories WHERE name='Favoritos');`n" +
+                   "UPDATE categories SET `"order`" = `"order`" + 1;`n" +
+                   "DELETE FROM apps_categories WHERE category_id=(SELECT id FROM categories WHERE name='Favoritos');`n" +
+                   "INSERT OR IGNORE INTO apps_categories (category_id, app_package_name, `"order`") VALUES " + ($vals -join ",") + ";`n" +
+                   "COMMIT;`n"
+            $r = SqlFLauncher $sql
+            if ($r -match 'Error') { Aviso "No pude armar la fila Favoritos: $r" } else { Ok "Fila 'Favoritos': $($fav -join ', ')" }
+        }
+        if ($ocultar.Count) {
+            $lista = ($ocultar | ForEach-Object { "'$($_.paquete)'" }) -join ","
+            $r = SqlFLauncher "UPDATE apps SET hidden=1 WHERE package_name IN ($lista);"
+            if ($r -match 'Error') { Aviso "No pude ocultar apps: $r" } else { Ok "Ocultas en FLauncher (siguen instaladas): $(($ocultar | ForEach-Object { $_.paquete }) -join ', ')"; Anotar "Se ocultaron del menú apps que no se usan (siguen instaladas)." }
+        }
+        Sh "input keyevent KEYCODE_HOME" | Out-Null
+    }
+}
+
+# ---------------------------------------------------------------- 8. animación de arranque (solo perfil + root)
+$lpAplicado = $false
+if ($localProp) {
+    Titulo "Animación / video de arranque"
+    Info "Se crea /data/local.prop con: $($Perfil.sin_animacion_arranque.local_prop -join ' y ')"
+    Info "Resultado: pantalla negra sin música hasta el menú. No toca /system. Se revierte borrando ese archivo."
+    if (Preguntar "¿Quitar la animación de arranque?") {
+        $prev = Sh "su -c 'cat /data/local.prop 2>/dev/null'"
+        if ($prev) { $prev | Set-Content -Encoding ASCII (Join-Path $Bk "local.prop.original"); $restL.Add("rem Había un /data/local.prop previo: está en backup\local.prop.original") }
+        $lineas = ($Perfil.sin_animacion_arranque.local_prop -join '\n') + '\n'
+        $r = Sh "su -c `"printf '$lineas' > /data/local.prop && chown root:root /data/local.prop && chmod 0644 /data/local.prop && cat /data/local.prop`""
+        if ($r -match 'bootvideo') { Ok "Listo (se nota en el próximo reinicio)."; $lpAplicado = $true; Anotar "Se quitó el video de arranque del fabricante."; $restL.Add("choice /M `"Volver a activar el video de arranque`""); $restL.Add("if not errorlevel 2 %ADB% -s %DEV% shell su -c `"rm /data/local.prop`"") }
+        else { Mal "No se pudo crear /data/local.prop: $r" }
+        Guardar-Restaurar
+    }
+}
+
+# ---------------------------------------------------------------- 9. reinicio y verificación
+Titulo "Reinicio y verificación"
+if (Preguntar "¿Reiniciar el box ahora para verificar que todo quedó bien?") {
+    & $Adb -s $Dev reboot | Out-Null; Start-Sleep 15; $ok = $false
+    for ($i = 0; $i -lt 40; $i++) { & $Adb connect $Dev *> $null; if ((Sh "getprop sys.boot_completed") -eq "1") { $ok = $true; break }; Start-Sleep 5 }
+    if ($ok) {
+        Start-Sleep 20; Ok "El box arrancó."
+        $pant = Sh "dumpsys activity activities | grep mResumedActivity"; Info "En pantalla: $(($pant -split ' ') | Where-Object { $_ -match '/' } | Select-Object -First 1)"
+        $ahora = Lista "pm list packages -u"
+        $volvieron = @($aDesinstalar | Where-Object { $ahora -contains $_.paquete })
+        if ($volvieron.Count) { Aviso "Volvieron a aparecer: $(($volvieron | ForEach-Object { $_.paquete }) -join ', ')" } elseif ($aDesinstalar.Count) { Ok "Las apps quitadas no volvieron." }
+        $nuevas = @($ahora | Where-Object { $todos -notcontains $_ -and $_ -notin 'org.smarttube.stable','me.efesser.flauncher' })
+        if ($nuevas.Count) { Aviso "Apps nuevas que se instalaron solas: $($nuevas -join ', ')" }
+        if ($lpAplicado) { if ((Sh "getprop service.bootvideo") -eq "0") { Ok "Animación de arranque desactivada." } else { Aviso "La animación de arranque sigue activa en este box." } }
+        Info "Ahora probá con el control: el menú de juegos, abrir un juego, SmartTube y Netflix."
+    } else { Mal "El box no terminó de arrancar en 3 minutos. Esperá un poco más; si no arranca, ejecutá restaurar.bat cuando vuelva." }
+}
+
+# ---------------------------------------------------------------- fin
+Guardar-Restaurar
+& (Join-Path $Raiz "lib\diagnostico.ps1") -RegenerarHtml $Informe | Out-Null
+Titulo "Terminado"
+Ok "Informe para el cliente: $(Join-Path $Informe 'informe_cliente.html')"
+Ok "Informe técnico:        $(Join-Path $Informe 'tecnico.txt')"
+Ok "Para deshacer:          $Rest"
+Salir 0

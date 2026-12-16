@@ -1,0 +1,30 @@
+# Resultados de cada ejecución (contienen datos del box y de la red local)
+salida/
+informes/
+backup*/
+capturas/
+*.log
+log.txt
+logs/
+
+# Herramientas descargadas (se bajan con descargas.bat desde fuentes oficiales)
+herramientas/
+platform-tools/
+*.apk
+*.zip
+
+# Marca personal (imágenes y configuración propia)
+marca/*.png
+marca/*.jpg
+marca/*.jpeg
+marca/marca.json
+
+# Datos personales / de la red
+*.ip
+ips*.txt
+para_*.zip
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store

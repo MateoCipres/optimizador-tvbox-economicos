@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guía para técnicos - Optimizador de TV Box - Optimizador de TV Box</title>
+
+<style>
+:root{--azul:#2E5BBA;--fondo:#F6F6F4;--tinta:#12162b;--gris:#5b6072;--ok:#17803d;--mal:#b3261e;--aviso:#9a6200}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--tinta);font:17px/1.6 "Segoe UI",system-ui,Arial,sans-serif}
+header{background:var(--azul);color:#fff;padding:34px 20px 28px;text-align:center}
+header .marca{font-family:Georgia,serif;font-weight:800;letter-spacing:.18em;font-size:30px;margin:0}
+header p{margin:6px 0 0;opacity:.9}
+nav{background:#fff;border-bottom:1px solid #dcdce4;position:sticky;top:0;z-index:2;overflow-x:auto;white-space:nowrap;padding:0 12px}
+nav a{display:inline-block;padding:12px 10px;color:var(--azul);text-decoration:none;font-weight:600;font-size:15px}
+main{max-width:900px;margin:0 auto;padding:10px 18px 40px}
+h2{font-family:Georgia,serif;color:var(--azul);font-size:25px;margin:38px 0 8px;letter-spacing:.03em}
+h3{margin:22px 0 6px;font-size:19px}
+.card{background:#fff;border-radius:12px;padding:16px 20px;margin:14px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.paso{display:flex;gap:14px;align-items:flex-start}
+.num{flex:0 0 38px;height:38px;border-radius:50%;background:var(--azul);color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:18px}
+kbd,code{background:#eef0f7;border-radius:5px;padding:1px 6px;font-family:Consolas,monospace;font-size:.92em}
+pre{background:#0f1430;color:#e8ebff;border-radius:10px;padding:14px 16px;overflow:auto;font-size:14px;line-height:1.45}
+.ok{color:var(--ok);font-weight:700}.mal{color:var(--mal);font-weight:700}
+.nunca{border-left:5px solid var(--mal)}.aviso{border-left:5px solid var(--aviso)}.bien{border-left:5px solid var(--ok)}
+table{border-collapse:collapse;width:100%;background:#fff;border-radius:10px;overflow:hidden;font-size:15px}
+th,td{padding:9px 12px;border-bottom:1px solid #e6e6ee;text-align:left;vertical-align:top}
+th{background:var(--azul);color:#fff}
+details{background:#fff;border-radius:10px;margin:10px 0;padding:4px 18px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+summary{cursor:pointer;font-weight:700;padding:10px 0}
+footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;border-top:1px solid #dcdce4}
+@media print{nav{display:none}header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header><p class="marca">Optimizador de TV Box</p><p>Guía para técnicos · Optimizador de TV Box</p></header>
+<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#usar">Usar el programa</a><a href="#errores">Errores</a><a href="#cliente">Entregar al cliente</a><a href="#faq">Preguntas</a></nav>
+<main>
+
+<h2 id="rapido">Resumen en 30 segundos</h2>
+<div class="card bien">
+<ol>
+<li>Conectá la PC y el box al <b>mismo router</b>.</li>
+<li>En el box: activá la <b>depuración</b> y anotá la <b>IP</b> (abajo te explicamos cómo).</li>
+<li>En la PC, abrí el pendrive y hacé doble clic en <b>INICIAR.bat</b>.</li>
+<li>Escribí la IP. Mirá la TV y aceptá <b>"Permitir depuración"</b>.</li>
+<li>Leé el diagnóstico y contestá <b>S</b> o <b>N</b> a cada pregunta.</li>
+<li>Al final entregá el <b>informe del cliente</b> (archivo <code>informe_cliente.html</code>).</li>
+</ol>
+<p>No hace falta internet ni instalar nada. Funciona en cualquier PC con Windows 10 u 11, sin ser administrador.</p>
+</div>
+
+<div class="card nunca">
+<h3>Lo que el programa NUNCA hace</h3>
+<p>No formatea, no hace reset de fábrica, no flashea, no borra apps del sistema, <b>no toca la tarjeta de memoria</b> (juegos y partidas) ni los juegos, emuladores o el launcher original. Tampoco inicia sesión en cuentas: eso lo hace el cliente.</p>
+</div>
+
+<h2 id="antes">Antes de empezar</h2>
+<div class="card">
+<ul>
+<li><b>Pedile al cliente que pruebe 1 o 2 juegos delante tuyo</b> antes de tocar nada. Así sabés que andaban.</li>
+<li>Si tiene partidas importantes, ofrecé copiar la tarjeta de memoria aparte, con un lector de tarjetas en la PC. El programa no lo hace.</li>
+<li>Box enchufado a la TV, con el control a mano. Si es por Wi-Fi, que tenga buena señal.</li>
+<li>No desenchufes el box mientras el programa trabaja.</li>
+</ul>
+</div>
+
+<h2 id="depuracion">Activar la depuración (ADB) según el tipo de box</h2>
+<p>La depuración deja que la PC le dé órdenes al box por la red. En muchos boxes genéricos <b>ya viene activada</b>: probá primero con INICIAR.bat y, si da error, seguí estos pasos.</p>
+
+<div class="card">
+<h3>A) Box genérico con launcher propio (iconos grandes, "Mis apps", carteles de juegos)</h3>
+<div class="paso"><div class="num">1</div><div>Abrí <b>Ajustes / Settings / Configuración</b> (engranaje). Si aparece un menú simplificado, buscá <b>"Más ajustes"</b>, <b>"Avanzado"</b> o <b>"Other settings"</b>: así se llega a los ajustes de Android.</div></div>
+<div class="paso"><div class="num">2</div><div><b>Acerca de / About / Información del dispositivo</b> → buscá <b>"Número de compilación" / "Build"</b> y apretá <kbd>OK</kbd> <b>7 veces</b> hasta que diga "Ya sos desarrollador".</div></div>
+<div class="paso"><div class="num">3</div><div>Volvé atrás → <b>Opciones de desarrollador</b> → activá <b>Depuración USB</b>. Si existe, activá también <b>"ADB por red" / "Depuración por red" / "ADB over network"</b>.</div></div>
+</div>
+
+<div class="card">
+<h3>B) Android TV / Google TV (menú con filas de apps y recomendaciones)</h3>
+<div class="paso"><div class="num">1</div><div><b>Ajustes → Preferencias del dispositivo → Información → Compilación</b> (o "Sistema → Información → Compilación del SO de Android TV"): <kbd>OK</kbd> 7 veces.</div></div>
+<div class="paso"><div class="num">2</div><div><b>Preferencias del dispositivo → Opciones de desarrollador → Depuración USB</b>: activar.</div></div>
+<div class="paso"><div class="num">3</div><div>En Android 11 o más nuevo puede aparecer <b>"Depuración inalámbrica"</b>: activala. El programa te va a pedir el <b>código de 6 números</b> y el puerto que muestra la TV ("Vincular dispositivo con código").</div></div>
+</div>
+
+<div class="card">
+<h3>C) Box con menú tipo celular (Android "de tablet")</h3>
+<p>Igual que en un celular: <b>Ajustes → Acerca del dispositivo / Sistema → Número de compilación</b> (7 veces) → <b>Sistema → Opciones de desarrollador → Depuración USB</b>.</p>
+</div>
+
+<div class="card aviso">
+<h3>Si no encontrás las opciones</h3>
+<ul>
+<li>Algunos boxes Amlogic o Rockchip tienen <b>"Modo USB" / "USB Configuration"</b> en Ajustes → elegí <b>"Device" / "Dispositivo"</b>.</li>
+<li>Si el menú de Ajustes no tiene "Acerca de", buscá una app <b>"Settings"</b> o <b>"Ajustes de Android"</b> en la lista de apps del box.</li>
+<li>Usá un mouse USB o el modo mouse del control si el menú no responde a las flechas.</li>
+</ul>
+</div>
+
+<h2 id="ip">Encontrar la IP del box</h2>
+<table>
+<tr><th>Tipo de box</th><th>Dónde está la IP</th></tr>
+<tr><td>Genérico (A)</td><td>Ajustes → Red / Network → (la red conectada) → "Dirección IP". O Acerca de → Estado.</td></tr>
+<tr><td>Android TV / Google TV (B)</td><td>Ajustes → Red e Internet → tocar la Wi-Fi conectada → "Dirección IP". O Preferencias → Información → Estado.</td></tr>
+<tr><td>Tipo celular (C)</td><td>Ajustes → Acerca del dispositivo → Estado → "Dirección IP".</td></tr>
+<tr><td>Desde el router</td><td>En la página del router, lista de "Dispositivos conectados" o "DHCP": buscá un nombre raro tipo <code>android-xxxx</code>, <code>p212</code> o <code>Game-Box</code>.</td></tr>
+</table>
+<p>Es algo como <code>192.168.1.50</code> o <code>10.0.0.34</code>. La PC tiene que tener una IP que empiece igual (los 3 primeros números).</p>
+
+<h2 id="usar">Usar el programa</h2>
+<div class="card">
+<div class="paso"><div class="num">1</div><div>Doble clic en <b>INICIAR.bat</b>. Si Windows dice "Windows protegió su PC", tocá <b>Más información → Ejecutar de todas formas</b>.</div></div>
+<div class="paso"><div class="num">2</div><div>Escribí la IP y <kbd>Enter</kbd>. <b>Mirá la TV</b>: aceptá "¿Permitir depuración USB?" marcando "Permitir siempre".</div></div>
+<div class="paso"><div class="num">3</div><div>El programa hace el <b>diagnóstico</b> (no cambia nada) y muestra el <b>nivel</b>:
+<table>
+<tr><th>Nivel</th><th>Qué hacer</th></tr>
+<tr><td class="ok">1</td><td>Box limpio o con basura común: optimizar tranquilo.</td></tr>
+<tr><td style="color:var(--aviso);font-weight:700">2</td><td>Malware en el sistema pero se puede mitigar: optimizar y avisar al cliente.</td></tr>
+<tr><td class="mal">3</td><td>Malware de sistema que no se puede quitar: optimizar lo básico, <b>avisar al cliente</b> (cuenta de Google secundaria, bloquear IPs en el router).</td></tr>
+</table></div></div>
+<div class="paso"><div class="num">4</div><div>Muestra el <b>plan</b> y pregunta antes de cada paso. Ante la duda, contestá <b>N</b>.</div></div>
+<div class="paso"><div class="num">5</div><div>Al final reinicia el box y verifica. <b>Probá un juego con el cliente</b>, SmartTube y Netflix.</div></div>
+</div>
+<pre>  Paso 2: tipo de box
+  [OK] Box reconocido: Game TV Stick Q9 Max (GameBox) - Amlogic S905W p212
+  Paso 3: plan propuesto
+       1. Ajustes: animaciones a 0.5x, hora automática...
+       3. Instalar SmartTube (YouTube sin publicidad): opcional
+  ¿Empezamos con el plan? Te voy a preguntar antes de cada paso (S/N): S</pre>
+
+<div class="card aviso">
+<h3>Box desconocido = MODO SEGURO</h3>
+<p>Si el box no está en la lista de perfiles, el programa solo hace lo básico y seguro: diagnóstico, ajustes, quitar apps basura conocidas, SmartTube y FLauncher (opcional). No usa root ni cambios avanzados.</p>
+<p>Además genera <b>para_crear_perfil.zip</b> dentro de la carpeta <code>salida</code>. <b>Mandá ese archivo</b> a quien mantiene el proyecto (ver CONTRIBUIR.md) para que se agregue el perfil de ese box.</p>
+</div>
+
+<h2 id="errores">Si algo sale mal</h2>
+<details><summary>"No encuentro ningún equipo en esa IP"</summary>
+<ul><li>La PC y el box tienen que estar en el <b>mismo router</b>. Algunas redes de "invitados" separan los equipos: usá la red principal.</li>
+<li>Revisá la IP en el box: <b>cambia</b> si se reinició.</li><li>Box encendido, no en reposo.</li></ul></details>
+<details><summary>"El box responde, pero no tiene activada la depuración"</summary>
+<p>Seguí <a href="#depuracion">Activar la depuración</a>. Activá también "ADB por red" si existe. Si no existe y el box es Android 11 o más nuevo, usá "Depuración inalámbrica" con código.</p></details>
+<details><summary>No aparece el cartel "Permitir depuración" en la TV</summary>
+<ol><li>Opciones de desarrollador → <b>Revocar autorizaciones de depuración USB</b>.</li><li>Desactivá y activá <b>Depuración USB</b>.</li><li>Ejecutá INICIAR.bat de nuevo. Si sigue, reiniciá el box.</li></ol>
+<p>Si apretaste "Cancelar" por error, volvé a ejecutar: el cartel vuelve a salir.</p></details>
+<details><summary>"Falta la herramienta adb"</summary><p>La carpeta del pendrive está incompleta. Copiala entera de nuevo (incluida <code>herramientas</code>).</p></details>
+<details><summary>Windows no deja ejecutar / se cierra la ventana</summary>
+<p>Clic derecho en INICIAR.bat → <b>Ejecutar</b>. Si aparece "Windows protegió su PC": <b>Más información → Ejecutar de todas formas</b>. Si el antivirus lo bloquea, permitilo para esta carpeta: son scripts de texto que podés abrir y leer.</p></details>
+<details><summary>Después del reinicio el box no arranca o queda en negro</summary>
+<p>Esperá 3 minutos: algunos boxes tardan. Si se quitó la animación de arranque, el arranque es <b>en negro y sin música</b> (es normal). Si no arranca, desenchufalo 10 segundos y volvé a enchufar. Cuando vuelva, ejecutá <code>restaurar.bat</code>.</p></details>
+<details><summary>Un juego no anda después de optimizar</summary>
+<p>El programa no toca juegos, emuladores ni la tarjeta. Probá: reiniciar el box, sacar y poner la tarjeta con el box apagado. Si sigue, ejecutá <code>restaurar.bat</code> de esa carpeta y avisá a quien mantiene el proyecto (ver CONTRIBUIR.md).</p></details>
+
+<h2 id="cliente">Entregar al cliente</h2>
+<div class="card bien">
+<ul>
+<li>Abrí <code>salida\&lt;modelo&gt;_&lt;fecha&gt;\informe\informe_cliente.html</code>: mostralo, imprimilo o mandalo por WhatsApp.</li>
+<li>Explicá en simple: qué se hizo, que los juegos siguen igual y qué <b>no</b> se puede arreglar.</li>
+<li><b>El cliente</b> inicia sesión en Play Store, Netflix y YouTube. Recomendá una <b>cuenta de Google secundaria</b> si el informe marca malware.</li>
+<li>Si marca IPs sospechosas, ofrecé bloquearlas en su router.</li>
+<li>Guardá la carpeta de <code>salida</code> de ese box: tiene el backup y el <code>restaurar.bat</code>.</li>
+</ul>
+</div>
+
+<h2 id="faq">Preguntas frecuentes</h2>
+<details><summary>¿Puede borrar los juegos del cliente?</summary><p>No. No escribe en la tarjeta de memoria y protege todo lo que parezca juego, emulador o el menú de juegos. Los emuladores crean sus archivos de configuración la primera vez que se abren: es normal.</p></details>
+<details><summary>¿Por qué la caja dice Android 12 y el informe dice 7?</summary><p>Muchos boxes baratos <b>mienten</b> en la versión y la memoria. El diagnóstico mide lo real. Sirve para explicarle al cliente por qué algunas apps nuevas no andan.</p></details>
+<details><summary>¿Por qué no saca el malware?</summary><p>Cuando viene <b>dentro del sistema</b>, sacarlo sin flashear puede romper el control, el launcher o los juegos. Lo seguro es avisar, usar una cuenta secundaria y bloquear sus servidores en el router.</p></details>
+<details><summary>Netflix no anda o se ve mal</summary><p>Los boxes no certificados tienen Widevine L3: Netflix anda como máximo en calidad SD, y a veces pide actualizar o dice "no compatible". No es algo que el programa pueda arreglar.</p></details>
+<details><summary>¿Cómo deshago todo?</summary><p>En la carpeta <code>salida</code> de ese box está <b>restaurar.bat</b>: doble clic, IP, y responde las preguntas.</p></details>
+<details><summary>¿Necesito internet?</summary><p>No. Todo lo necesario está en el pendrive.</p></details>
+<details><summary>¿Qué es FLauncher? ¿Y SmartTube?</summary><p><b>FLauncher</b> es un menú de inicio liviano y de código abierto que permite poner un fondo propio. El original queda instalado y se puede volver. <b>SmartTube</b> es YouTube para TV sin publicidad, de código abierto.</p></details>
+</main>
+<footer><b>Optimizador de TV Box</b> · optimizador-tvbox-economicos · Licencia MIT</footer>
+</body>
+</html>

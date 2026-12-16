@@ -1,0 +1,27 @@
+{
+  "nota": "Versiones fijas, bajadas de sus fuentes oficiales. Si actualizás una versión, actualizá también su sha256.",
+  "archivos": [
+    {
+      "nombre": "Android SDK Platform-Tools r37.0.3 (adb) para Windows",
+      "fuente": "Google - developer.android.com/tools/releases/platform-tools",
+      "url": "https://dl.google.com/android/repository/platform-tools_r37.0.3-win.zip",
+      "sha256": "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d",
+      "destino": "herramientas/platform-tools_r37.0.3-win.zip",
+      "descomprimir_en": "herramientas"
+    },
+    {
+      "nombre": "FLauncher 0.18.0 (launcher alternativo, código abierto, GPL-3.0)",
+      "fuente": "GitLab oficial - gitlab.com/flauncher/flauncher/-/releases",
+      "url": "https://gitlab.com/api/v4/projects/26632151/packages/generic/flauncher/0.18.0/flauncher-0.18.0.apk",
+      "sha256": "376fc528c880cdf7c7c04b2d3708c69f911144498218babb6300808b772af32e",
+      "destino": "herramientas/apks/flauncher-0.18.0.apk"
+    },
+    {
+      "nombre": "SmartTube 32.97 estable armeabi-v7a (YouTube para TV sin publicidad)",
+      "fuente": "GitHub oficial - github.com/yuliskov/SmartTube/releases",
+      "url": "https://github.com/yuliskov/SmartTube/releases/download/32.97s/SmartTube_stable_32.97_armeabi-v7a.apk",
+      "sha256": "fd5da3b3c83818431bcd994a44ecc3f5a4a8d8605d16ba40ab8fabf5f83d1f9f",
+      "destino": "herramientas/apks/smarttube.apk"
+    }
+  ]
+}

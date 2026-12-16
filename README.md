@@ -1,0 +1,208 @@
+# Optimizador de TV Box económicos
+
+Herramienta para Windows que **revisa y acelera TV Box / TV Stick Android baratos** (los "genéricos" chinos), sin romper los juegos que traen, y que **avisa si el equipo trae malware de fábrica**.
+
+Está pensada para técnicos y para usuarios que **nunca usaron ADB**: se hace doble clic, se escribe la IP del box y el programa pregunta antes de cada cambio.
+
+> ⚠️ Leé el [AVISO](AVISO.md) antes de usarlo. No se distribuyen juegos ni ROMs.
+
+---
+
+## ¿Qué es ADB y para qué sirve acá?
+
+**ADB** (Android Debug Bridge) es la herramienta **oficial de Google** para manejar un Android desde la computadora. Con ella la PC puede, por la red Wi-Fi:
+
+- leer información real del equipo (chip, versión de Android, memoria, apps instaladas);
+- cambiar ajustes, instalar o quitar apps de usuario y reiniciar.
+
+No hace falta saber usarla: este programa da las órdenes por vos y te muestra todo en castellano.
+
+## ¿Qué hace?
+
+1. **Diagnóstico, solo lectura** (no cambia nada):
+   - lo que dice la caja contra lo real: versión de Android, RAM, chip y almacenamiento;
+   - si tiene root y Google Play, y el nivel de Widevine (calidad en Netflix);
+   - qué juegos y emuladores tiene, para protegerlos;
+   - **señales de malware**: apps que se hacen pasar por el sistema, instaladores silenciosos, apps con nombres engañosos, conexiones a servidores raros.
+   - Genera un **informe técnico** y un **informe para el cliente** (HTML lindo, para imprimir o mandar por WhatsApp).
+2. **Muestra un plan** y pregunta si querés seguir.
+3. Si aceptás, paso a paso y preguntando cada vez:
+   - animaciones más rápidas, y fecha, hora y zona horaria automáticas;
+   - **quita apps basura de usuario conocidas** (guarda una copia de cada una antes);
+   - instala **SmartTube** (YouTube para TV sin publicidad);
+   - instala **FLauncher** (launcher liviano) con tu fondo de pantalla y una fila de favoritos, y oculta las apps que molestan;
+   - en boxes con perfil probado: quita el video o la animación de arranque (reversible).
+4. **Reinicia y verifica** que todo siga funcionando.
+5. Deja todo en `salida\<modelo>_<fecha>\`:
+   - `informe\`: informe técnico (`tecnico.txt`), informe para el cliente (`informe_cliente.html`) y `datos.json`;
+   - `backup\`: lista original de apps, ajustes originales y los APK quitados;
+   - `restaurar.bat`: **deshace los cambios en ese box**;
+   - `log.txt`: todo lo que pasó en pantalla.
+
+## ¿Qué NO hace? (nunca)
+
+- ❌ Formatear, hacer factory reset ni flashear.
+- ❌ Tocar la **tarjeta de memoria** (ROMs, partidas) ni `/system`.
+- ❌ Desinstalar o deshabilitar **apps de sistema**.
+- ❌ Tocar **juegos, emuladores, el launcher original** ni paquetes desconocidos.
+- ❌ Iniciar sesión en cuentas ni pedir contraseñas.
+- ❌ Usar root ni cambios avanzados en boxes que no tienen un perfil probado ("modo seguro").
+
+## Requisitos
+
+- Una PC con **Windows 10 u 11**. No hace falta instalar nada ni ser administrador.
+- El box y la PC conectados al **mismo router** (Wi-Fi o cable).
+- Internet **una sola vez**, para `descargas.bat`. Después funciona sin conexión, incluso desde un pendrive.
+- En el box: **depuración USB / ADB activada** (ver abajo).
+
+## Paso a paso
+
+### 1. Bajar el programa
+
+Botón verde **Code → Download ZIP** en GitHub. Descomprimilo, por ejemplo en el Escritorio o en un pendrive.
+
+### 2. Bajar las herramientas (una sola vez, con internet)
+
+Doble clic en **`descargas.bat`**. Baja adb (Google), FLauncher (GitLab oficial) y SmartTube (GitHub oficial) y verifica que cada archivo sea el original (SHA256):
+
+```
+Android SDK Platform-Tools r37.0.3 (adb) para Windows
+  Fuente: Google - developer.android.com/tools/releases/platform-tools
+  Descargado y verificado (SHA256 OK).
+FLauncher 0.18.0 (launcher alternativo, código abierto, GPL-3.0)
+  Descargado y verificado (SHA256 OK).
+SmartTube 32.97 estable armeabi-v7a (YouTube para TV sin publicidad)
+  Descargado y verificado (SHA256 OK).
+Listo: herramientas descargadas y verificadas.
+```
+
+### 3. Activar la depuración en el box
+
+1. **Ajustes → Preferencias del dispositivo → Información** (o "Acerca de").
+2. Bajá hasta **"Compilación"** o "Número de compilación" y apretá **OK 7 veces** con el control, hasta que diga "Ya sos desarrollador".
+3. Volvé a Ajustes → **Opciones de desarrollador** → activá **Depuración USB** y, si aparece, **Depuración por red / ADB por red**.
+4. Anotá la **IP** del box: Ajustes → Red → (tu Wi-Fi) o Información → Estado. Por ejemplo `192.168.1.50`.
+
+> En muchos boxes genéricos la depuración ya viene activada.
+
+### 4. Ejecutar
+
+Doble clic en **`INICIAR.bat`** y escribí la IP. La primera vez **mirá la TV**: va a aparecer el cartel **"¿Permitir depuración USB?"**. Marcá "Permitir siempre" y aceptá con el control.
+
+Ejemplo de lo que vas a ver:
+
+```
+======================================================================
+  Paso 1: diagnóstico (solo lectura, no cambia nada)
+======================================================================
+===== DIAGNÓSTICO: Game-Box =====
+Chip      : Amlogic S905X/S905W/S905L (familia GXL) (4 núcleos Cortex-A53)
+Android   : dice 12.1 | real 7.1.2 (SDK 25)
+RAM       : dice 2,0 GB | real ~1,0 GB | libre 848 MB
+Build     : userdebug/test-keys | root: True | GMS: sí | Play Store: sí
+Widevine  : Widevine sin liboemcrypto: L3 (solo software)
+Juegos    : 12 apps, 26 carpetas
+Señales de malware: 9 (graves: 8)
+  - [ALTA] com.master.accessibility: Servicio de accesibilidad con permisos: INSTALL_PACKAGES, ...
+NIVEL RECOMENDADO: 3
+======================================================================
+  Paso 2: tipo de box
+======================================================================
+  [OK] Box reconocido: Game TV Stick Q9 Max (GameBox) - Amlogic S905W p212
+======================================================================
+  Paso 3: plan propuesto
+======================================================================
+       1. Ajustes: animaciones a 0.5x, hora automática, zona America/Argentina/Buenos_Aires.
+       2. No hay apps basura de usuario conocidas para quitar.
+       3. Instalar SmartTube (YouTube sin publicidad): opcional
+       4. Instalar FLauncher (launcher alternativo con fondo propio): opcional
+       5. Quitar el video/animación de arranque con /data/local.prop (reversible).
+  ¿Empezamos con el plan? Te voy a preguntar antes de cada paso (S/N):
+```
+
+### Opciones (por línea de comandos)
+
+```
+optimizar.bat 192.168.1.50 --diagnostico                 solo revisa e informa, no cambia nada
+optimizar.bat 192.168.1.50 --perfil perfiles\q9max-s905w.json
+optimizar.bat 192.168.1.50 --modo-seguro                 ignora los perfiles: solo lo básico
+optimizar.bat 192.168.1.50 --caja-android "Android 12" --caja-ram "4 GB" --caja-almacenamiento "64 GB"
+```
+
+Sin `--perfil`, el programa busca solo un perfil que coincida con el box. Si no encuentra ninguno usa el **modo seguro** (diagnóstico, ajustes, apps basura de usuario conocidas, SmartTube y FLauncher opcional; nada de root) y genera `para_crear_perfil.zip` para que se pueda crear el perfil (ver [CONTRIBUIR.md](CONTRIBUIR.md)).
+
+### Niveles del diagnóstico
+
+| Nivel | Qué significa |
+|---|---|
+| 1 | Box limpio o con basura de usuario: se puede optimizar tranquilo. |
+| 2 | Malware dentro del sistema, pero hay root: se puede mitigar con cuidado. |
+| 3 | Malware de sistema que maneja el control o corre como sistema, o sin root: **solo mitigar y avisar al cliente** (cuenta de Google secundaria, bloquear IPs en el router). |
+
+## Cómo deshacer
+
+En `salida\<modelo>_<fecha>\` está **`restaurar.bat`**, generado para ese box. Deshace los ajustes y pregunta si querés:
+
+- volver al launcher original;
+- desinstalar FLauncher y SmartTube;
+- volver a activar el video de arranque.
+
+Las apps quitadas tienen su APK en `backup\apks\`, con la línea para reinstalarlas comentada en el `.bat`.
+
+## Personalizar (fondo y marca)
+
+Ver [`marca/LEEME.txt`](marca/LEEME.txt): poné `marca\fondo.png` y, si querés, `marca\marca.json` con el nombre y los colores de tu negocio para el informe del cliente.
+
+## Lo que aprendimos (útil aunque no uses el script)
+
+- **`pm disable-user` no siempre persiste.** Hay firmwares donde el malware de sistema (UID 1000) re-habilita todo al reiniciar. Por eso el script no deshabilita: solo quita apps de *usuario* (con backup) y oculta las de sistema en el launcher.
+- **La caja miente.** Android "12" puede ser 7.1, y 2 GB de RAM pueden ser 1 GB. El diagnóstico lo mide de verdad (`ro.build.version.sdk`, `/proc/iomem`).
+- **Malware en `/system`** con nombres engañosos (por ejemplo `NetflixMouseL`) que se hace pasar por el driver del mouse del control. Sacarlo puede dejar el control sin puntero: el script lo informa y no lo toca.
+- **Netflix en boxes no certificados** funciona como máximo en SD (Widevine L3), y a veces solo con la versión de tablet.
+- **Juegos**: los emuladores crean sus configuraciones por defecto en la memoria interna la primera vez que se abren. Es normal, no son cambios del script.
+
+## Preguntas frecuentes
+
+**¿Me puede borrar los juegos?** No. El script no escribe en la tarjeta de memoria y tiene una lista de palabras (`listas/juegos_keywords.txt`) para no tocar ningún juego, emulador ni frontend. Igual, si tenés partidas importantes, copialas antes.
+
+**Dice "No encuentro ningún equipo en esa IP".** La PC y el box tienen que estar en el mismo router. Revisá la IP en el box: puede cambiar al reiniciarlo.
+
+**Dice "El box responde, pero no tiene activada la depuración".** Seguí el paso 3. En Android 11 o más nuevo puede llamarse "Depuración inalámbrica" y pedir un código de vinculación: el programa te guía.
+
+**No aparece el cartel "Permitir depuración".** En Opciones de desarrollador tocá "Revocar autorizaciones de depuración USB", desactivá y activá "Depuración USB", y ejecutá de nuevo. Si sigue igual, reiniciá el box.
+
+**¿Por qué no saca el malware?** Porque cuando está dentro del sistema, sacarlo sin flashear puede romper el control, el launcher o los juegos. El informe explica qué hacer: cuenta de Google secundaria y bloquear sus servidores en el router.
+
+**¿Funciona sin internet?** Sí, después de ejecutar `descargas.bat` una vez. Podés copiar la carpeta a un pendrive y usarla en cualquier PC.
+
+**¿Necesito root?** No. Con root (y un perfil probado) se pueden hacer algunas cosas más, como quitar la animación de arranque o poner el fondo automáticamente.
+
+**Mi box no está en la lista.** Usá `--diagnostico` y mandá el informe: ver [CONTRIBUIR.md](CONTRIBUIR.md). Los boxes probados están en [DISPOSITIVOS.md](DISPOSITIVOS.md).
+
+## Contribuir
+
+Los informes de boxes nuevos son lo más útil. Ver [CONTRIBUIR.md](CONTRIBUIR.md).
+
+## Licencia
+
+[MIT](LICENSE). FLauncher (GPL-3.0), SmartTube y las platform-tools de Google son de sus autores y se descargan de sus fuentes oficiales; no están incluidos en este repositorio.
+
+---
+
+## English (short)
+
+**Cheap Android TV Box optimizer** for Windows (PowerShell 5.1, no install, no admin rights).
+
+- **Diagnostic first, read-only.** It compares what the box claims (Android version, RAM) with what it really has, detects games and emulators so they are protected, and flags factory malware: system-UID apps from unknown vendors, silent installers, deceptive `/system` folder names, suspicious connections. It writes a technical report and a client-friendly HTML report.
+- **Then it shows a plan and asks** before every step:
+  - faster animations and automatic time;
+  - removal of known junk *user* apps, with an APK backup;
+  - SmartTube;
+  - FLauncher with a custom wallpaper and favorites;
+  - on boxes with a tested profile, removal of the boot animation via `/data/local.prop`.
+- **Never does:** factory reset, flashing, uninstalling or disabling system apps, writing to the SD card or `/system`, or touching games, emulators, the stock launcher or unknown packages.
+- **Device profiles** live in `perfiles/`. Unknown boxes run in *safe mode* and produce a zip to share so a profile can be created.
+- **Downloads** (`descargas.bat`) fetch adb, FLauncher and SmartTube from their official sources and verify SHA256. No third-party binaries are in the repo.
+- Each run writes `salida\<model>_<date>\` with the report, a backup and a box-specific `restaurar.bat` (undo).
+
+Usage: run `descargas.bat` once (online), enable ADB on the box, then double-click `INICIAR.bat`, or run `optimizar.bat <ip> [--diagnostico] [--perfil file] [--modo-seguro]`. Use at your own risk (see [AVISO.md](AVISO.md)). MIT license.

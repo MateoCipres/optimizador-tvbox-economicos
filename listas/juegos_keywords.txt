@@ -1,0 +1,32 @@
+# Palabras clave de paquetes de juegos / emuladores / frontends.
+# Un paquete que contenga cualquiera de estas palabras se considera "juego" y NUNCA se toca.
+# Una por línea. Las líneas con # se ignoran.
+game
+gamer
+emu
+retro
+arcade
+psx
+psp
+ps1
+ps2
+gba
+gbc
+nes
+snes
+mame
+n64
+neogeo
+sega
+gens
+dosbox
+ppsspp
+mupen
+duckstation
+dolphin
+citra
+yuzu
+drastic
+vrt.
+moba.
+boxui

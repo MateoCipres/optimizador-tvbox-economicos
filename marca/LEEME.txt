@@ -1,0 +1,22 @@
+CÓMO PONER TU PROPIA MARCA (opcional)
+=====================================
+
+Esta carpeta es para personalizar el optimizador con tu negocio. Nada de esto es obligatorio:
+sin archivos acá, el informe sale con un estilo neutro y no se pone ningún fondo de pantalla.
+
+1) FONDO DE PANTALLA DEL BOX
+   - Copiá una imagen acá con el nombre:  fondo.png   (también sirve .jpg si cambiás "fondo" en marca.json)
+   - Ideal: horizontal, 1920x1080 o 1280x720. El script la recorta al centro y la achica al tamaño de la TV.
+   - Se usa solo si instalás FLauncher. En boxes con perfil y root se pone sola; si no, se copia a
+     Imágenes/fondo.png en la memoria INTERNA del box (nunca en la tarjeta) y la elegís desde FLauncher.
+   - Las imágenes de esta carpeta NO se suben a git (.gitignore las excluye).
+
+2) NOMBRE Y COLORES DEL INFORME PARA EL CLIENTE
+   - Copiá marca.json.ejemplo como marca.json y editá:
+       "nombre"          : el nombre de tu negocio (sale arriba y abajo del informe)
+       "color_principal" : color en formato #RRGGBB
+       "color_fondo"     : color de fondo del informe
+       "fuente_titulos"  : una fuente de Google Fonts (ej. "Cinzel", "Montserrat") o "Georgia" para no usar internet
+       "pie"             : texto del pie (ej. "Reparaciones - Consolas - Celulares")
+       "zona_horaria"    : zona horaria a poner en los boxes en modo seguro (ej. "America/Argentina/Buenos_Aires")
+       "paquete_perfil"  : nombre del zip que se genera cuando el box no tiene perfil
