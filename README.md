@@ -230,6 +230,8 @@ Ver [`marca/LEEME.txt`](marca/LEEME.txt): poné `marca\fondo.png` y, si querés,
 
 **¿Me puede borrar los juegos?** No. El script no escribe en la tarjeta de memoria y tiene una lista de palabras (`listas/juegos_keywords.txt`) para no tocar ningún juego, emulador ni frontend. Igual, si tenés partidas importantes, copialas antes.
 
+**No conecta con el box.** El programa muestra en pantalla los pasos para activar la depuración y encontrar la IP, y pregunta "¿Ya lo hiciste? (S/N)": con S vuelve a intentar (otra IP, Enter = la misma, B = buscar en la red).
+
 **Dice "No encuentro ningún equipo en esa IP".** La PC y el box tienen que estar en el mismo router. Revisá la IP en el box: puede cambiar al reiniciarlo.
 
 **Dice "El box responde, pero no tiene activada la depuración".** Seguí el paso 3. En Android 11 o más nuevo puede llamarse "Depuración inalámbrica" y pedir un código de vinculación: el programa te guía.

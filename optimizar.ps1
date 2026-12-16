@@ -78,6 +78,39 @@ if (-not $Adb) {
     Read-Host "  Apretá Enter para salir"; exit 1
 }
 
+# ---------------------------------------------------------------- ayuda si no conecta (mismos pasos que GUIA_TECNICOS.html)
+function Mostrar-AyudaConexion {
+    Titulo "No pude conectar con el TV Box: hagamos esto"
+    Write-Host "  PASO 1. Activar la depuración en el box (con el control)" -ForegroundColor Cyan
+    Info "1) Abrí Ajustes (el engranaje). Si ves un menú simple, buscá 'Más ajustes' o 'Avanzado'."
+    Info "2) Entrá a 'Acerca de' o 'Información'."
+    Info "   (En Android TV: Ajustes > Preferencias del dispositivo > Información.)"
+    Info "3) Bajá hasta 'Número de compilación' o 'Compilación' y apretá OK 7 veces,"
+    Info "   hasta que diga 'Ya sos desarrollador'."
+    Info "4) Volvé atrás, entrá a 'Opciones de desarrollador' y activá 'Depuración USB'."
+    Info "   Si aparece, activá también 'Depuración por red' o 'ADB por red'."
+    Write-Host ""
+    Write-Host "  PASO 2. Encontrar la IP del box" -ForegroundColor Cyan
+    Info "- Ajustes > Red > tocá el Wi-Fi conectado > 'Dirección IP'. O Acerca de > Estado."
+    Info "- Es algo como 192.168.1.50."
+    $redes = @(Get-SubredesLocales)
+    if ($redes.Count) { Info "- Tiene que empezar igual que esta PC: $(($redes | ForEach-Object { $_ + 'xxx' }) -join ' o ')" }
+    Info "- Si ves 'IP estática' con un número cargado, ese no sirve: dejá la red en automático (DHCP)."
+    Write-Host ""
+    Write-Host "  PASO 3. Revisá" -ForegroundColor Cyan
+    Info "- La PC y el box en el MISMO Wi-Fi o router (no en la red de 'invitados')."
+    Info "- El box encendido, no en reposo."
+    Info "- Cuando vuelva a intentar, MIRÁ LA TV y aceptá 'Permitir depuración' con el control."
+    Write-Host ""
+    Info "Más detalle, según el tipo de box: GUIA_TECNICOS.html (opción 4 del menú)."
+    Write-Host ""
+}
+function Ya-LoHiciste {
+    if (Preguntar "¿Ya lo hiciste?") { return $true }
+    Info "Cuando lo tengas listo, abrí INICIAR.bat de nuevo."
+    [void](Read-Host "  Apretá Enter para salir"); exit 1
+}
+
 # ---------------------------------------------------------------- IP
 while (-not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) {
     Write-Host ""
@@ -86,7 +119,7 @@ while (-not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) {
     $Ip = Read-Host "  IP del box"
     if ($null -eq $Ip) { exit 1 }
     $Ip = $Ip.Trim()
-    if (-not $Ip) { $Ip = Elegir-Box $Adb $Puerto; if (-not $Ip) { continue } }
+    if (-not $Ip) { $Ip = Elegir-Box $Adb $Puerto; if (-not $Ip) { Mostrar-AyudaConexion; [void](Ya-LoHiciste); continue } }
     if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
     if (-not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) { Aviso "Eso no parece una IP. Tiene que ser 4 números separados por puntos." }
 }
@@ -141,11 +174,23 @@ function Conectar {
     }
     Mal "No se pudo autorizar la conexión."
     Info "Si el cartel nunca apareció: en Opciones de desarrollador desactivá y volvé a activar 'Depuración USB',"
-    Info "tocá 'Revocar autorizaciones de depuración USB' y ejecutá INICIAR de nuevo. Si sigue igual, reiniciá el box."
-    Info "Si apretaste 'Cancelar' por error, ejecutá INICIAR de nuevo: el cartel vuelve a salir."
+    Info "y tocá 'Revocar autorizaciones de depuración USB'. Si sigue igual, reiniciá el box."
+    Info "Si apretaste 'Cancelar' por error, volvé a intentar: el cartel vuelve a salir."
     return $false
 }
-if (-not (Conectar)) { Read-Host "`n  Apretá Enter para salir"; exit 1 }
+while (-not (Conectar)) {
+    Mostrar-AyudaConexion
+    [void](Ya-LoHiciste)
+    # Volver a intentar: la IP puede haber cambiado
+    $r = Read-Host "  IP del box (Enter = probar de nuevo con $Ip, B = buscar en la red)"
+    if ($null -eq $r) { exit 1 }
+    $r = $r.Trim()
+    if ($r -match '^[bB]$') { $r = Elegir-Box $Adb $Puerto }
+    if ($r -match '^(.+):(\d+)$') { $r = $Matches[1]; $Puerto = [int]$Matches[2] }
+    if ($r -match '^\d{1,3}(\.\d{1,3}){3}$') { $Ip = $r }
+    elseif ($r) { Aviso "Eso no parece una IP: pruebo de nuevo con $Ip." }
+    $Dev = "${Ip}:$Puerto"
+}
 
 # ---------------------------------------------------------------- carpeta de salida
 $modelo = Sh "getprop ro.product.model"; if (-not $modelo) { $modelo = "box" }
