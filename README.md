@@ -37,6 +37,7 @@ No hace falta saber usarla: este programa da las órdenes por vos y te muestra t
    - `informe\`: informe técnico (`tecnico.txt`), informe para el cliente (`informe_cliente.html`) y `datos.json`;
    - `backup\`: lista original de apps, ajustes originales y los APK quitados;
    - `restaurar.bat`: **deshace los cambios en ese box**;
+   - `estado.json`: cómo terminó cada paso (OK, FALLÓ, SALTEADO o sin terminar), con el error real;
    - `log.txt`: todo lo que pasó en pantalla.
 
 ## ¿Qué NO hace? (nunca)
@@ -103,6 +104,7 @@ Doble clic en **`INICIAR.bat`**. Se abre un menú:
   3. Herramientas (ver pantalla, control remoto, capturas, estado, instalar APKs...)
   4. Abrir la guia para tecnicos
   5. Modo manual (abrir la guia para hacerlo a mano, sin script)
+  6. Reintentar lo que fallo en un box (lista las corridas con pasos fallidos)
 ```
 
 Elegí **1** y escribí la IP (si no la sabés, apretá Enter y el programa busca los boxes en la red). La primera vez **mirá la TV**: va a aparecer el cartel **"¿Permitir depuración USB?"**. Marcá "Permitir siempre" y aceptá con el control.
@@ -197,6 +199,22 @@ Con la depuración por red activada, cualquier PC autorizada de la misma red (y 
 
 > **Sin probar todavía:** la desactivación automática y la instalación de APKs en lote. Después de desactivarla, confirmá en el box que quedó apagada.
 
+## Reintentar solo lo que falló
+
+Durante la optimización, cada paso queda anotado en `salida\<modelo>_<fecha>\estado.json` (se actualiza después de cada uno):
+**OK**, **FALLÓ** (con el error real), **SALTEADO** (respondiste N o no aplica en ese box) o **sin terminar** (la corrida se cortó).
+Los pasos que necesitan root y no se pudieron hacer porque nadie aceptó el cartel de Superuser quedan como **FALLÓ**.
+
+- Al conectar con un box (opción 1), si la última corrida de **ese mismo box** quedó con pasos fallidos o sin terminar, pregunta:
+  `1) Reintentar solo lo que falló  2) Empezar de cero  3) Cancelar`.
+- **`INICIAR.bat` → 6** lista todas las corridas con pasos fallidos (la más nueva de cada box) y deja elegir una.
+
+El reintento no repite el diagnóstico ni el plan: se conecta, comprueba que sea el mismo box, confirma root si hace falta y corre solo esos pasos,
+con las mismas preguntas S/N. Usa la misma carpeta de `salida`: actualiza `estado.json`, el informe del cliente y agrega lo nuevo a `restaurar.bat`.
+
+"Mismo box" = mismo modelo y mismo número de serie. Muchos boxes baratos (por ejemplo el Game-Box) traen el serial vacío: en ese caso se usa
+la MAC de la placa de red. `estado.json` guarda la IP, el serial y la MAC del box: queda solo en `salida\`, que no se sube ni se comparte.
+
 ## Modo manual (sin script)
 
 [**GUIA_MANUAL.md**](GUIA_MANUAL.md) explica cómo hacer todo a mano con `adb`, paso a paso, con los mismos comandos que usa `optimizar.ps1`: diagnóstico, backup, ajustes, quitar apps basura, SmartTube, FLauncher (sin recalentar), video de arranque y desactivar la depuración. Sirve si el script falla, si el box es distinto o para entender qué hace cada paso. También se abre desde `INICIAR.bat` → 5.
@@ -273,6 +291,7 @@ Los informes de boxes nuevos son lo más útil. Ver [CONTRIBUIR.md](CONTRIBUIR.m
 - **Manual mode:** [GUIA_MANUAL.md](GUIA_MANUAL.md) (Spanish) does everything by hand with `adb`, using the same commands as the script.
 - **Tools menu** (`INICIAR.bat` → 3): screen mirroring/control/recording with scrcpy, network scan, virtual remote, text input, screenshots, box status (RAM, storage, temperature, Wi-Fi). Batch APK install and *disable ADB when done* are included but **not tested yet**.
 - **Heat:** FLauncher's *app highlight animation* kept a S905W stick at 87 °C; disabling it dropped it to 65 °C. The script disables it (root) or tells the technician to. An HDMI extender helps too.
-- Each run writes `salida\<model>_<date>\` with the report, a backup and a box-specific `restaurar.bat` (undo).
+- Each run writes `salida\<model>_<date>\` with the report, a backup, a box-specific `restaurar.bat` (undo) and `estado.json` (result of every step).
+- **Retry only what failed**: when the same box (model + serial, or MAC if the serial is blank) has a run with failed or unfinished steps, it offers to retry just those steps, skipping diagnosis and plan (`INICIAR.bat` → 6 lists them).
 
-Usage: run `descargas.bat` once (online), enable ADB on the box, then double-click `INICIAR.bat` (menu), or run `optimizar.bat <ip> [--diagnostico] [--perfil file] [--modo-seguro]`. Use at your own risk (see [AVISO.md](AVISO.md)). MIT license.
+Usage: run `descargas.bat` once (online), enable ADB on the box, then double-click `INICIAR.bat` (menu), or run `optimizar.bat <ip> [--diagnostico] [--perfil file] [--modo-seguro]` or `optimizar.bat --reintentar`. Use at your own risk (see [AVISO.md](AVISO.md)). MIT license.

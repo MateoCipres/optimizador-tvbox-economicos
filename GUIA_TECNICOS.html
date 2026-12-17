@@ -43,7 +43,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <ol>
 <li>Conectá la PC y el box al <b>mismo router</b>.</li>
 <li>En el box: activá la <b>depuración</b> y anotá la <b>IP</b> (abajo te explicamos cómo).</li>
-<li>En la PC, abrí el pendrive, hacé doble clic en <b>INICIAR.bat</b> y elegí <b>1</b>. (Sin script: opción <b>5</b>, <a href="#manual">modo manual</a>.)</li>
+<li>En la PC, abrí el pendrive, hacé doble clic en <b>INICIAR.bat</b> y elegí <b>1</b>. (Sin script: opción <b>5</b>, <a href="#manual">modo manual</a>. Si algo falló en una corrida anterior: opción <b>6</b>, <a href="#reintentar">reintentar</a>.)</li>
 <li>Escribí la IP. Mirá la TV y aceptá <b>"Permitir depuración"</b>.</li>
 <li>Leé el diagnóstico y contestá <b>S</b> o <b>N</b> a cada pregunta.</li>
 <li>Medí la <b>temperatura</b> antes y después (<a href="#temperatura">ver abajo</a>).</li>
@@ -121,6 +121,17 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 </table></div></div>
 <div class="paso"><div class="num">4</div><div>Muestra el <b>plan</b> y pregunta antes de cada paso. Ante la duda, contestá <b>N</b>.</div></div>
 <div class="paso"><div class="num">5</div><div>Al final reinicia el box y verifica. <b>Probá un juego con el cliente</b>, SmartTube y Netflix.</div></div>
+</div>
+<div class="card bien" id="reintentar">
+<h3>Si algún paso falló: reintentar solo eso</h3>
+<p>El programa anota cómo terminó cada paso (OK, FALLÓ, SALTEADO o sin terminar) en <code>estado.json</code>, dentro de la carpeta <code>salida</code> de ese box. Al final te dice qué quedó sin hacer.</p>
+<ul>
+<li>Si volvés a conectar <b>el mismo box</b> con la opción <b>1</b>, pregunta: <b>1)</b> Reintentar solo lo que falló, <b>2)</b> Empezar de cero, <b>3)</b> Cancelar.</li>
+<li>O elegí <b>6. Reintentar lo que falló en un box</b> en INICIAR.bat: muestra la lista de corridas con pasos fallidos y elegís una por número.</li>
+<li>El reintento no repite el diagnóstico ni el plan: corre solo esos pasos, con las mismas preguntas S/N, y actualiza el informe del cliente y <code>restaurar.bat</code>.</li>
+<li>Caso típico: los pasos con root fallaron porque nadie aceptó el cartel de <b>Superuser</b> en la TV. Aceptalo (Recordar + Permitir) y reintentá.</li>
+<li>Si al terminar desactivaste la depuración, volvé a activarla en el box antes de reintentar.</li>
+</ul>
 </div>
 <pre>  Paso 2: tipo de box
   [OK] Box reconocido: Game TV Stick Q9 Max (GameBox) - Amlogic S905W p212

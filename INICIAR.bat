@@ -26,10 +26,12 @@ echo   2. Solo diagnostico (no cambia nada)
 echo   3. Herramientas (ver pantalla, control remoto, capturas, estado, instalar APKs...)
 echo   4. Abrir la guia para tecnicos
 echo   5. Modo manual (abrir la guia para hacerlo a mano, sin script)
+echo   6. Reintentar lo que fallo en un box (lista las corridas con pasos fallidos)
 echo   0. Salir
 echo.
-choice /C 123450 /N /M "  Elegi una opcion: "
-if errorlevel 6 exit /b 0
+choice /C 1234560 /N /M "  Elegi una opcion: "
+if errorlevel 7 exit /b 0
+if errorlevel 6 (powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0optimizar.ps1" --reintentar & pause & goto menu)
 if errorlevel 5 goto manual
 if errorlevel 4 (start "" "%~dp0GUIA_TECNICOS.html" & goto menu)
 if errorlevel 3 (powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0herramientas.ps1" & goto menu)

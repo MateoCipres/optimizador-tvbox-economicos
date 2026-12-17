@@ -7,6 +7,10 @@ mismos comandos que usa optimizar.ps1.
 Usala si el kit falla, si el box es distinto o si querés entender
 cada paso. Andá en orden y no te saltees el BACKUP.
 
+Si el kit solo falló en algunos pasos, primero probá INICIAR.bat,
+opción 6 ("Reintentar lo que falló en un box"): repite solo esos
+pasos, sin volver a empezar.
+
 ## REGLAS DE ORO (leelas siempre antes de empezar)
 
 1. NUNCA formatees ni toques la tarjeta micro SD (ahí están los juegos).
