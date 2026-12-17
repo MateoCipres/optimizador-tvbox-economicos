@@ -368,6 +368,12 @@ NUNCA borres archivos de /system para esto.
 - Las contraseñas las escribe SIEMPRE el CLIENTE, nunca el técnico.
   Truco: con scrcpy abierto, el cliente escribe en la PC (o copia
   y pega con Ctrl+V).
+- Con el kit: INICIAR.bat > 3 Herramientas > 11 "Inicio de sesión de
+  Google asistido" abre la pantalla de agregar cuenta y scrcpy; el
+  cliente escribe. Para ver si quedó la cuenta SIN mostrar el correo:
+    adb shell "dumpsys account | grep -c 'type=com.google}'"
+  (1 o más = hay cuenta de Google). NUNCA uses "adb input text" para
+  escribir contraseñas.
 
 ## PASO 11. NETFLIX Y YOUTUBE: QUÉ ESPERAR
 

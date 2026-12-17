@@ -166,6 +166,87 @@ function Confirmar-Root([string]$Adb, [string]$Dev) {
     return $false
 }
 
+# ---------------------------------------------------------------- inicio de sesión de Google asistido
+# REGLA: el programa NUNCA pide, recibe, guarda ni escribe contraseñas ni correos (nada de "adb input text" acá).
+# Solo abre la pantalla de agregar cuenta en el box y scrcpy en la PC: el CLIENTE escribe con el teclado de la PC
+# directamente en el box. Para verificar se CUENTAN las cuentas de Google dentro del box: el correo nunca sale del box.
+function Contar-CuentasGoogle([string]$Adb, [string]$Dev) {
+    $r = Invoke-BoxShell $Adb $Dev "dumpsys account | grep -c 'Account {name=.*type=com.google}'" 20
+    if ($r.Salida -match '^\s*(\d+)\s*$') { return [int]$Matches[1] }
+    return -1    # no se pudo verificar
+}
+
+# Abre la pantalla de agregar cuenta (cada box trae un "Ajustes" distinto: se prueba de la más directa a la más general).
+function Abrir-AgregarCuenta([string]$Adb, [string]$Dev) {
+    $opciones = @(
+        @{ c = "am start -a android.settings.ADD_ACCOUNT_SETTINGS --esa account_types com.google"; d = "Agregar cuenta de Google" },
+        @{ c = "am start -a android.settings.ADD_ACCOUNT_SETTINGS"; d = "Agregar cuenta (elegí Google)" },
+        @{ c = "am start -a android.settings.SYNC_SETTINGS"; d = "Cuentas (elegí Agregar cuenta > Google)" },
+        @{ c = "am start -a android.settings.SETTINGS"; d = "Ajustes (entrá a Cuentas > Agregar cuenta > Google)" })
+    foreach ($o in $opciones) {
+        $r = Invoke-BoxShell $Adb $Dev $o.c 20
+        if ($r.Ok -and $r.Salida -notmatch 'Error|unable to resolve|Exception|not found') { return $o.d }
+    }
+    return $null
+}
+
+function Iniciar-SesionGoogleAsistido([string]$Adb, [string]$Dev, [string]$Scrcpy) {
+    Write-Host ""
+    Write-Host "  INICIO DE SESIÓN DE GOOGLE ASISTIDO" -ForegroundColor Cyan
+    $gms = Invoke-BoxShell $Adb $Dev "pm path com.google.android.gms" 20
+    if ($gms.Salida -notmatch 'package:') {
+        Write-Host "  [!]  Este box no tiene los servicios de Google (Google Play Services): no se puede iniciar sesión de Google." -ForegroundColor Yellow
+        return $null
+    }
+    $antes = Contar-CuentasGoogle $Adb $Dev
+    Write-Host ""
+    Write-Host ("  " + ("#" * 70)) -ForegroundColor Yellow
+    Write-Host "  ##" -ForegroundColor Yellow
+    Write-Host "  ##   Que el CLIENTE escriba su correo y contraseña" -ForegroundColor Yellow
+    Write-Host "  ##   con el teclado de la PC (en la ventana del box)." -ForegroundColor Yellow
+    Write-Host "  ##" -ForegroundColor Yellow
+    Write-Host "  ##   Recomendado: una cuenta de Google SECUNDARIA" -ForegroundColor Yellow
+    Write-Host "  ##   (este box puede traer malware de fábrica)." -ForegroundColor Yellow
+    Write-Host "  ##" -ForegroundColor Yellow
+    Write-Host ("  " + ("#" * 70)) -ForegroundColor Yellow
+    Write-Host "  El técnico no mira ni escribe la contraseña. Este programa NO la ve, NO la guarda y NO la escribe:"
+    Write-Host "  lo que se tipea va directo de la ventana al box. Si Google pide un código, llega al celular del cliente."
+    if (-not (Confirmar "¿El cliente está listo para escribir su cuenta?" $true)) { Write-Host "  Cancelado. No se tocó nada."; return $null }
+
+    $pant = Abrir-AgregarCuenta $Adb $Dev
+    if ($pant) { Write-Host "  [OK] En el box se abrió: $pant" -ForegroundColor Green }
+    else { Write-Host "  [!]  No pude abrir la pantalla de cuentas: en el box entrá a Ajustes > Cuentas > Agregar cuenta > Google." -ForegroundColor Yellow }
+
+    $esperoConEnter = $true
+    if ($Scrcpy) {
+        $env:ADB = $Adb    # scrcpy usa el mismo adb
+        # Sin grabación y sin copiar el portapapeles del box a la PC.
+        $a = @("-s", $Dev, "--stay-awake", "--no-audio", "--no-clipboard-autosync", "--max-fps", "30", "--window-title", "`"Cuenta de Google - la escribe el CLIENTE`"")
+        Write-Host "  Abriendo la pantalla del box en la PC. Cuando terminen, CERRÁ esa ventana para seguir." -ForegroundColor Cyan
+        $ini = Get-Date
+        try {
+            $p = Start-Process -FilePath $Scrcpy -ArgumentList $a -WorkingDirectory (Split-Path $Scrcpy) -WindowStyle Minimized -PassThru
+            $p.WaitForExit()
+            if (((Get-Date) - $ini).TotalSeconds -ge 8) { $esperoConEnter = $false }
+            else { Write-Host "  [!]  La ventana de scrcpy se cerró enseguida (¿falló la conexión?). Pueden seguir con el control remoto o un teclado USB." -ForegroundColor Yellow }
+        } catch { Write-Host "  [!]  No pude abrir scrcpy: $($_.Exception.Message)" -ForegroundColor Yellow }
+    } else {
+        Write-Host "  [!]  No encuentro scrcpy (se baja con descargas.bat): que el cliente escriba con el control remoto o un teclado USB en el box." -ForegroundColor Yellow
+    }
+    if ($esperoConEnter) { [void](Read-Host "  Cuando el cliente termine, apretá Enter") }
+
+    # Verificación: solo cuántas cuentas de Google hay, nunca cuáles.
+    $despues = Contar-CuentasGoogle $Adb $Dev
+    if ($despues -lt 0) { Write-Host "  [!]  No pude verificar si quedó una cuenta (fijate en el box: Ajustes > Cuentas)." -ForegroundColor Yellow }
+    elseif ($antes -ge 0 -and $despues -gt $antes) { Write-Host "  [OK] Se agregó una cuenta de Google en el box." -ForegroundColor Green }
+    elseif ($despues -gt 0) { Write-Host "  [OK] El box tiene una cuenta de Google ($despues en total), pero no se detectó una nueva: ¿ya estaba?" -ForegroundColor Green }
+    else {
+        Write-Host "  [!]  No quedó ninguna cuenta de Google en el box." -ForegroundColor Yellow
+        Write-Host "       Si dio error al conectar: revisá que la fecha y la hora del box estén bien y que haya internet."
+    }
+    return [pscustomobject]@{ Antes = $antes; Despues = $despues; Agregada = ($antes -ge 0 -and $despues -gt $antes) }
+}
+
 # Ofrece desactivar la depuración (ADB) al terminar. Por defecto: Sí.
 function Ofrecer-DesactivarDepuracion([string]$Adb, [string]$Dev) {
     Write-Host ""

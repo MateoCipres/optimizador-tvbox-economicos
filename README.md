@@ -46,7 +46,7 @@ No hace falta saber usarla: este programa da las órdenes por vos y te muestra t
 - ❌ Tocar la **tarjeta de memoria** (ROMs, partidas) ni `/system`.
 - ❌ Desinstalar o deshabilitar **apps de sistema**.
 - ❌ Tocar **juegos, emuladores, el launcher original** ni paquetes desconocidos.
-- ❌ Iniciar sesión en cuentas ni pedir contraseñas.
+- ❌ Pedir, ver, guardar ni escribir contraseñas, ni iniciar sesión por el cliente (el inicio de sesión de Google asistido solo abre la pantalla: escribe el cliente).
 - ❌ Usar root ni cambios avanzados en boxes que no tienen un perfil probado ("modo seguro").
 
 ## Requisitos
@@ -173,8 +173,15 @@ Sin `--perfil`, el programa busca solo un perfil que coincida con el box. Si no 
 | 8. Estado del box | RAM, almacenamiento, **temperatura** y señal Wi-Fi. |
 | 9. Instalar los APK de `apks_para_instalar\` | Instala o actualiza todos juntos. **Sin probar todavía.** |
 | 10. Desactivar la depuración | Para el final del service (ver abajo). **Sin probar todavía.** |
+| 11. Inicio de sesión de Google asistido | Abre en el box la pantalla de agregar cuenta y la ventana de scrcpy en la PC: **el cliente** escribe su correo y contraseña con el teclado de la PC. Al cerrar la ventana verifica si quedó una cuenta de Google (solo cuántas hay, nunca el correo). También se ofrece, opcional, al final de la optimización. |
 
 **Atajo:** `VER_PANTALLA_DEL_BOX.bat` abre directo la opción 1 (pide la IP).
+
+**Inicio de sesión de Google asistido (opción 11, y opcional al final de la optimización).** El programa **nunca** pide, recibe, guarda ni escribe
+contraseñas (no usa `adb input text` para esto): abre la pantalla de agregar cuenta (`android.settings.ADD_ACCOUNT_SETTINGS` o, si ese box no la
+tiene, Cuentas o Ajustes) y scrcpy sin grabar y sin copiar el portapapeles del box a la PC. Lo que el cliente tipea va directo de la ventana al box.
+Al cerrar la ventana cuenta las cuentas de Google con `dumpsys account` **dentro del box**, así que el correo nunca llega a la PC ni al log.
+Recomendado: cuenta de Google **secundaria** (estos boxes pueden traer malware de fábrica). Si el box no tiene servicios de Google, avisa y no hace nada.
 
 **Atajos de scrcpy:** clic = tocar/OK · **clic derecho = Atrás** · **clic con la ruedita = Home** · **`Ctrl+V` pega** lo copiado en la PC (sirve con tildes y ñ) · **arrastrar un `.apk`** a la ventana lo instala · `Alt+O` apaga la pantalla de la TV · para **grabar**, opción 2.
 

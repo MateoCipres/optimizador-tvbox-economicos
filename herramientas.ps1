@@ -257,6 +257,7 @@ while ($true) {
     Write-Host "   8. Estado del box (RAM, almacenamiento, temperatura, Wi-Fi)"
     Write-Host "   9. Instalar todos los APK de la carpeta apks_para_instalar\"
     Write-Host "  10. Desactivar la depuración del box (al terminar el trabajo)"
+    Write-Host "  11. Inicio de sesión de Google asistido (el CLIENTE escribe su cuenta)"
     Write-Host "   0. Salir"
     $op = Read-Host "`n  Elegí una opción"
     if ($null -eq $op) { exit 0 }
@@ -271,6 +272,7 @@ while ($true) {
         '8'  { Estado-Box; Pausa }
         '9'  { Instalar-Apks; Pausa }
         '10' { if (Necesita-Box) { if (Ofrecer-DesactivarDepuracion $Adb (Dev)) { $script:Ip = ""; $script:Modelo = "" } }; Pausa }
+        '11' { if (Necesita-Box) { [void](Iniciar-SesionGoogleAsistido $Adb (Dev) $Scrcpy) }; Pausa }
         '0'  { exit 0 }
         default { }
     }

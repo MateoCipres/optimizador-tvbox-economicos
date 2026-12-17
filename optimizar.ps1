@@ -718,6 +718,17 @@ if ((-not $Reintento) -or (Paso 'reinicio') -or $lpAplicado) {
     } else { Marcar 'reinicio' 'SALTEADO' "respondiste N" }
 }
 
+# ---------------------------------------------------------------- 10. inicio de sesión de Google asistido (opcional)
+# El programa nunca pide, ve, guarda ni escribe la contraseña: el cliente la escribe en la ventana de scrcpy.
+if (-not $Reintento) {
+    Titulo "Cuenta de Google (opcional)"
+    Info "Si el cliente quiere usar Play Store en el box, puede iniciar sesión ahora con su cuenta."
+    if (Preguntar "¿Hacer ahora el inicio de sesión de Google asistido? (el CLIENTE escribe su correo y contraseña)") {
+        $g = Iniciar-SesionGoogleAsistido $Adb $Dev (Buscar-Scrcpy)
+        if ($g -and $g.Agregada) { Anotar "El cliente inició sesión con su cuenta de Google (la escribió él; el técnico no la vio ni la guardó)." }
+    }
+}
+
 # ---------------------------------------------------------------- fin
 Guardar-Restaurar
 # Pasos que no se llegaron a ejecutar porque en esta corrida no aplicaban (no quedan como "sin terminar")

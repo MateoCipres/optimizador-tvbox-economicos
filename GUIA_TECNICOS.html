@@ -54,7 +54,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 
 <div class="card nunca">
 <h3>Lo que el programa NUNCA hace</h3>
-<p>No formatea, no hace reset de fábrica, no flashea, no borra apps del sistema, <b>no toca la tarjeta de memoria</b> (juegos y partidas) ni los juegos, emuladores o el launcher original. Tampoco inicia sesión en cuentas: eso lo hace el cliente.</p>
+<p>No formatea, no hace reset de fábrica, no flashea, no borra apps del sistema, <b>no toca la tarjeta de memoria</b> (juegos y partidas) ni los juegos, emuladores o el launcher original. Tampoco inicia sesión en cuentas ni ve contraseñas: eso lo hace el cliente (con el <a href="#google">inicio de sesión de Google asistido</a>, el programa solo abre la pantalla).</p>
 </div>
 
 <h2 id="antes">Antes de empezar</h2>
@@ -183,6 +183,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <tr><td>8. Estado del box</td><td>RAM libre, almacenamiento, <b>temperatura</b> (verde / amarillo desde 75 °C / rojo desde 85 °C) y señal Wi-Fi.</td></tr>
 <tr><td>9. Instalar los APK de <code>apks_para_instalar\</code> <span class="mal">(sin probar todavía)</span></td><td>Instala o actualiza de una vez todos los <code>.apk</code> que copies en esa carpeta. Pregunta antes. Usá APKs de fuentes oficiales.</td></tr>
 <tr><td>10. Desactivar la depuración <span class="mal">(sin probar todavía)</span></td><td>Apaga ADB en el box al terminar el trabajo. Ver <a href="#terminar">Al terminar el service</a>.</td></tr>
+<tr><td>11. Inicio de sesión de Google asistido</td><td>Abre la pantalla de agregar cuenta en el box y la ventana del box en la PC: <b>el cliente</b> escribe su cuenta. Ver <a href="#google">Cuenta de Google</a>.</td></tr>
 </table>
 
 <div class="card">
@@ -249,6 +250,20 @@ Con el menú quieto, ninguna app debería usar más de unos pocos %. Si FLaunche
 <li>Abrí <code>salida\&lt;modelo&gt;_&lt;fecha&gt;\informe\informe_cliente.html</code>: mostralo, imprimilo o mandalo por WhatsApp.</li>
 <li>Explicá en simple: qué se hizo, que los juegos siguen igual y qué <b>no</b> se puede arreglar.</li>
 <li><b>El cliente</b> inicia sesión en Play Store, Netflix y YouTube. Recomendá una <b>cuenta de Google secundaria</b> si el informe marca malware.</li>
+</ul>
+</div>
+<div class="card aviso" id="google">
+<h3>Cuenta de Google: inicio de sesión asistido</h3>
+<p>Al final de la optimización el programa pregunta si querés hacerlo (opcional), o elegí <b>Herramientas → 11</b>.</p>
+<ol>
+<li>En el box se abre la pantalla de <b>agregar cuenta</b> (si ese box no la tiene, Cuentas o Ajustes: entrá a <i>Agregar cuenta → Google</i>).</li>
+<li>En la PC se abre la ventana del box. <b>Que el CLIENTE escriba su correo y contraseña con el teclado de la PC.</b> Recomendado: una cuenta <b>secundaria</b> (el box puede traer malware de fábrica). Si Google pide un código, llega al celular del cliente.</li>
+<li>Cuando terminen, <b>cerrá la ventana</b>: el programa verifica si quedó una cuenta de Google (solo cuántas hay, nunca cuál).</li>
+</ol>
+<p>El programa <b>nunca</b> pide, ve, guarda ni escribe contraseñas: lo que se tipea va directo de la ventana al box. Si no conecta con Google, revisá la fecha y la hora del box.</p>
+</div>
+<div class="card bien">
+<ul>
 <li>Si marca IPs sospechosas, ofrecé bloquearlas en su router.</li>
 <li>Guardá la carpeta de <code>salida</code> de ese box: tiene el backup y el <code>restaurar.bat</code>.</li>
 </ul>
