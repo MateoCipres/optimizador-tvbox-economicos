@@ -87,6 +87,85 @@ function Confirmar([string]$Texto, [bool]$PorDefecto = $false) {
     return $false
 }
 
+# ---------------------------------------------------------------- comandos en el box con el error real
+# Comillas para la línea de comandos de Windows (adb.exe la lee con las reglas de MSVCRT).
+# OJO: PowerShell 5.1 NO escapa las comillas dobles internas al llamar a un .exe con "& $Adb ... $cmd":
+# 'su -c "printf ... > /data/local.prop && ..."' llegaba partido y la redirección corría SIN root.
+function ConvertTo-ArgWin([string]$s) {
+    $e = [regex]::Replace($s, '(\\*)"', { param($m) ($m.Groups[1].Value * 2) + '\"' })
+    '"' + ($e -replace '(\\+)$', '$1$1') + '"'
+}
+
+# Corre un comando en el box. Devuelve TODO lo que dijo (stdout + stderr), el código de salida y si se colgó.
+function Invoke-BoxShell([string]$Adb, [string]$Dev, [string]$Cmd, [int]$TimeoutS = 60) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Adb; $psi.Arguments = "-s $Dev shell " + (ConvertTo-ArgWin $Cmd)
+    $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = [Text.Encoding]::UTF8; $psi.StandardErrorEncoding = [Text.Encoding]::UTF8
+    try { $p = [System.Diagnostics.Process]::Start($psi) } catch { return [pscustomobject]@{ Ok = $false; Codigo = -1; Salida = "No se pudo ejecutar adb: $($_.Exception.Message)"; Timeout = $false } }
+    $tOut = $p.StandardOutput.ReadToEndAsync(); $tErr = $p.StandardError.ReadToEndAsync()
+    $fin = $p.WaitForExit($TimeoutS * 1000)
+    if (-not $fin) { try { $p.Kill() } catch {} }
+    [void]$tOut.Wait(5000); [void]$tErr.Wait(5000)
+    $sal = ((@($tOut, $tErr) | Where-Object { $_.IsCompleted } | ForEach-Object { $_.Result }) -join "`n").Trim()
+    $cod = if ($fin) { $p.ExitCode } else { -1 }
+    [pscustomobject]@{ Ok = ($fin -and $cod -eq 0); Codigo = $cod; Salida = $sal; Timeout = -not $fin }
+}
+
+# Corre varias líneas de shell como root. Se copian como script a /data/local/tmp (sin líos de comillas)
+# y se ejecutan con "su -c". Si su no responde o lo niegan, Ok = $false y Salida trae lo que dijo su.
+function Invoke-BoxRoot([string]$Adb, [string]$Dev, [string[]]$Lineas, [int]$TimeoutS = 60) {
+    $tmp = Join-Path $env:TEMP "kit_root_$([guid]::NewGuid().ToString('N')).sh"
+    [IO.File]::WriteAllText($tmp, (($Lineas -join "`n") + "`n"))
+    $push = Invoke-AdbRaw $Adb "-s $Dev push `"$tmp`" /data/local/tmp/kit_root.sh"
+    Remove-Item $tmp -ErrorAction SilentlyContinue
+    if ($push -notmatch 'pushed') { return [pscustomobject]@{ Ok = $false; Codigo = -1; Salida = "No se pudo copiar el script al box: $push"; Timeout = $false } }
+    $r = Invoke-BoxShell $Adb $Dev "su -c 'sh /data/local/tmp/kit_root.sh; echo __RC=`$?'; rm -f /data/local/tmp/kit_root.sh" $TimeoutS
+    if ($r.Salida -match '__RC=(\d+)') {
+        $r.Codigo = [int]$Matches[1]; $r.Ok = ($r.Codigo -eq 0)
+        $r.Salida = ($r.Salida -replace '\s*__RC=\d+\s*', "`n").Trim()
+    } else {
+        $r.Ok = $false
+        if (-not $r.Timeout) { $r.Salida = ("su no ejecutó el comando (¿permiso de Superuser negado?). " + $r.Salida).Trim() }
+    }
+    return $r
+}
+
+# Texto del error para mostrar: nunca vacío.
+function Texto-Error($r) {
+    if ($r.Timeout) { return "adb/su no respondió a tiempo (¿quedó un cartel abierto en la TV?)$(if ($r.Salida) { ': ' + $r.Salida })" }
+    if ($r.Salida) { return $r.Salida }
+    return "adb/su no devolvió ningún mensaje (código de salida $($r.Codigo))"
+}
+
+# Antes de cualquier paso con root: prueba "su -c id". Si no da uid=0, pide aceptar el cartel de Superuser
+# en la TV y reintenta hasta 3 veces. Devuelve $true si hay root.
+function Confirmar-Root([string]$Adb, [string]$Dev) {
+    Write-Host ""
+    Write-Host "  Probando el root del box (su -c id)... si en la TV aparece un cartel de Superuser, aceptalo." -ForegroundColor Cyan
+    for ($i = 0; $i -le 3; $i++) {
+        $r = Invoke-BoxShell $Adb $Dev "su -c id" 30
+        if ($r.Salida -match 'uid=0\(') { Write-Host "  [OK] Root disponible." -ForegroundColor Green; return $true }
+        Write-Host ""
+        Write-Host ("  " + ("#" * 66)) -ForegroundColor Yellow
+        Write-Host "  ##"  -ForegroundColor Yellow
+        Write-Host "  ##   MIRÁ LA TV: aceptá el cartel de Superuser" -ForegroundColor Yellow
+        Write-Host "  ##   Marcá 'Recordar' / 'Siempre' y elegí 'Permitir'." -ForegroundColor Yellow
+        Write-Host "  ##   (Si no aparece nada: abrí la app Superuser en el box y" -ForegroundColor Yellow
+        Write-Host "  ##    permití 'shell' / 'com.android.shell'.)" -ForegroundColor Yellow
+        Write-Host "  ##" -ForegroundColor Yellow
+        Write-Host ("  " + ("#" * 66)) -ForegroundColor Yellow
+        Write-Host "  Respuesta de su: $(Texto-Error $r)" -ForegroundColor DarkYellow
+        if ($i -lt 3) {
+            $x = Read-Host "  Cuando lo hayas aceptado, apretá Enter para probar de nuevo (intento $($i + 1) de 3)"
+            if ($null -eq $x) { break }
+        }
+    }
+    Write-Host "  [!]  No hay permiso de root: se saltean SOLO los pasos que lo necesitan. El resto sigue normal." -ForegroundColor Yellow
+    return $false
+}
+
 # Ofrece desactivar la depuración (ADB) al terminar. Por defecto: Sí.
 function Ofrecer-DesactivarDepuracion([string]$Adb, [string]$Dev) {
     Write-Host ""

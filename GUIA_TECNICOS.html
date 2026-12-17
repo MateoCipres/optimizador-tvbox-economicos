@@ -145,6 +145,11 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <details><summary>No aparece el cartel "Permitir depuración" en la TV</summary>
 <ol><li>Opciones de desarrollador → <b>Revocar autorizaciones de depuración USB</b>.</li><li>Desactivá y activá <b>Depuración USB</b>.</li><li>Ejecutá INICIAR.bat de nuevo. Si sigue, reiniciá el box.</li></ol>
 <p>Si apretaste "Cancelar" por error, volvé a ejecutar: el cartel vuelve a salir.</p></details>
+<details><summary>"MIRÁ LA TV: aceptá el cartel de Superuser" (boxes con root)</summary>
+<p>En boxes con root que traen la app <b>Superuser</b>, la primera vez que el programa usa root aparece un cartel <b>en la TV</b> preguntando si se le da permiso a <i>shell</i>. Si nadie lo acepta en unos segundos, se niega solo.</p>
+<ol><li>Con el control, marcá <b>Recordar</b> / <b>Siempre</b> y elegí <b>Permitir</b>.</li><li>Volvé a la PC y apretá <b>Enter</b>: el programa prueba de nuevo (hasta 3 veces).</li>
+<li>Si no aparece ningún cartel: abrí la app <b>Superuser</b> en el box y permití <i>shell</i> / <i>com.android.shell</i>.</li></ol>
+<p>Si igual no hay permiso, el programa <b>saltea solo los pasos que necesitan root</b> (ajustes internos de FLauncher, fondo automático y quitar el video de arranque) y sigue con el resto. Si algún paso falla, siempre muestra el mensaje real del box.</p></details>
 <details><summary>"Falta la herramienta adb"</summary><p>La carpeta del pendrive está incompleta. Copiala entera de nuevo (incluida <code>herramientas</code>).</p></details>
 <details><summary>Windows no deja ejecutar / se cierra la ventana</summary>
 <p>Clic derecho en INICIAR.bat → <b>Ejecutar</b>. Si aparece "Windows protegió su PC": <b>Más información → Ejecutar de todas formas</b>. Si el antivirus lo bloquea, permitilo para esta carpeta: son scripts de texto que podés abrir y leer.</p></details>

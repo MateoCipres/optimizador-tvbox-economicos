@@ -104,6 +104,13 @@ RAM REAL:              adb shell grep "System RAM" /proc/iomem
 Almacenamiento:        adb shell df -h /data
 Tiene root:            adb shell ls /system/xbin/su /system/bin/su /sbin/su
                        (si alguna existe, tiene root)
+Root funciona:         adb shell su -c id
+                       (tiene que decir uid=0. MIRÁ LA TV: si el box
+                       trae la app Superuser, la primera vez aparece
+                       un cartel. Marcá "Recordar"/"Siempre" y
+                       "Permitir". Si nadie lo acepta, lo niega y
+                       su no hace nada. Si no aparece el cartel,
+                       abrí la app Superuser y permití "shell")
 Temperatura:           adb shell cat /sys/class/thermal/thermal_zone0/temp
                        (65000 = 65 °C. Más de 80000 en reposo = problema.
                        Si da error, el box no informa la temperatura)
@@ -299,6 +306,10 @@ adb shell getprop service.bootvideo
 Si no, NO lo hagas. (El script solo lo hace en boxes con perfil
 probado, como el Q9 Max.)
 
+Antes, confirmá que root funciona: `adb shell su -c id` tiene que
+decir uid=0. Si no, mirá la TV y aceptá el cartel de Superuser
+("Recordar"/"Siempre" + "Permitir"), como en el paso 3.
+
 1. Fijate si ya existe el archivo (si muestra algo, copialo en un
    .txt antes de seguir):
 
@@ -317,6 +328,13 @@ chown root:root /data/local.prop
 chmod 644 /data/local.prop
 exit
 exit
+```
+
+   Antes de reiniciar, confirmá que quedó bien (tienen que salir
+   las dos líneas):
+
+```
+adb shell su -c "cat /data/local.prop"
 adb reboot
 ```
 

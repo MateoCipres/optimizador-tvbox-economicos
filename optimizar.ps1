@@ -301,7 +301,12 @@ $smartOk = (Test-Path $ApkSmartTube) -and -not ($todos -contains 'org.smarttube.
 $flOk = Test-Path $ApkFLauncher
 $flCfg = if ($Perfil -and $Perfil.instalar) { $Perfil.instalar.flauncher } else { $null }
 $ocultar = if ($Perfil -and $sqlite) { @($Perfil.ocultar_en_flauncher | Where-Object { $todos -contains $_.paquete }) } else { @() }
-$localProp = $tieneRoot -and $Perfil.sin_animacion_arranque.aplicar -and ((Sh "getprop ro.debuggable") -eq "1")
+$localProp = $tieneRoot -and $Perfil.sin_animacion_arranque.aplicar
+$debuggable = Sh "getprop ro.debuggable"
+if ($localProp -and $debuggable -ne "1") {
+    $localProp = $false
+    Aviso "Animación de arranque: en este box NO aplica (ro.debuggable=$(if ($debuggable) {$debuggable} else {'vacío'}); el sistema ignora /data/local.prop). Se saltea."
+}
 
 Titulo "Paso 3: plan propuesto"
 Info "1. Ajustes: animaciones a $($ajustes.animaciones)x, hora automática, zona $($ajustes.zona_horaria)."
@@ -312,6 +317,20 @@ if ($ocultar.Count) { Info "     y ocultar en FLauncher: $(($ocultar | ForEach-O
 if ($localProp) { Info "5. Quitar el video/animación de arranque con /data/local.prop (reversible)." }
 Info "Al final: reinicio y verificación. Todo queda en: $Out"
 if (-not (Preguntar "¿Empezamos con el plan? Te voy a preguntar antes de cada paso")) { Ok "No se cambió nada."; Salir 0 }
+
+# ---------------------------------------------------------------- root: confirmarlo ANTES de cualquier paso que lo use
+# En boxes con la app Superuser (com.koushikdutta.superuser), la primera vez sale un cartel en la TV;
+# si nadie lo acepta, su lo niega. Sin root se saltean solo los pasos que lo necesitan.
+function Root([string[]]$Lineas, [int]$TimeoutS = 60) { Invoke-BoxRoot $Adb $Dev $Lineas $TimeoutS }
+if ($tieneRoot) {
+    Titulo "Permiso de root"
+    if (-not (Confirmar-Root $Adb $Dev)) {
+        $saltea = @("zona horaria por root", "ajustes internos de FLauncher (animación de resaltado, fondo, favoritos, ocultar apps)")
+        if ($localProp) { $saltea += "quitar la animación de arranque (/data/local.prop)" }
+        Aviso "Se saltean: $($saltea -join '; ')."
+        $tieneRoot = $false; $sqlite = $false; $ocultar = @(); $localProp = $false
+    }
+}
 
 # ---------------------------------------------------------------- restaurar.bat y limpieza
 $Rest = Join-Path $Out "restaurar.bat"
@@ -331,7 +350,10 @@ if ($ajustes.hora_automatica) { Sh "settings put global auto_time 1" | Out-Null 
 if ($ajustes.zona_horaria -and (Sh "getprop persist.sys.timezone") -ne $ajustes.zona_horaria) {
     Sh "settings put global auto_time_zone 0" | Out-Null
     Sh "service call alarm 3 s16 $($ajustes.zona_horaria)" | Out-Null
-    if ((Sh "getprop persist.sys.timezone") -ne $ajustes.zona_horaria -and $tieneRoot) { Sh "su -c 'service call alarm 3 s16 $($ajustes.zona_horaria)'" | Out-Null }
+    if ((Sh "getprop persist.sys.timezone") -ne $ajustes.zona_horaria -and $tieneRoot) {
+        $r = Root @("service call alarm 3 s16 $($ajustes.zona_horaria)")
+        if (-not $r.Ok) { Aviso "Zona horaria por root falló: $(Texto-Error $r)" }
+    }
 }
 $zona = Sh "getprop persist.sys.timezone"
 if ($zona -eq $ajustes.zona_horaria) { Ok "Animaciones $($ajustes.animaciones)x, hora automática, zona $zona." } else { Ok "Animaciones $($ajustes.animaciones)x y hora automática."; Aviso "La zona horaria hay que ponerla a mano: Ajustes > Fecha y hora > Zona horaria." }
@@ -349,9 +371,9 @@ if ($aDesinstalar.Count) {
             $dst = Join-Path $Bk "apks\$($x.paquete).apk"
             & $Adb -s $Dev pull $apk $dst *> $null
             if (-not ((Test-Path $dst) -and (Get-Item $dst).Length -gt 0)) { Mal "No pude guardar la copia de $($x.paquete): NO se desinstala."; continue }
-            $r = Sh "pm uninstall $($x.paquete)"
+            $r = (Invoke-BoxShell $Adb $Dev "pm uninstall $($x.paquete)").Salida
             if ($r -match 'Success') { Ok "Quitada: $($x.paquete)"; Anotar "Se quitó: $($x.que_es)."; $restL.Add("rem Reinstalar $($x.paquete) (no recomendado):"); $restL.Add("rem %ADB% -s %DEV% install `"%~dp0backup\apks\$($x.paquete).apk`"") }
-            else { Mal "No se pudo quitar $($x.paquete): $r" }
+            else { Mal "No se pudo quitar $($x.paquete): $(if ($r) {$r} else {'adb no devolvió ningún mensaje'})" }
         }
         Guardar-Restaurar
     }
@@ -381,8 +403,10 @@ function SqlFLauncher([string]$sql) {
     $tmp = Join-Path $env:TEMP "flauncher_$([guid]::NewGuid().ToString('N')).sql"
     [IO.File]::WriteAllText($tmp, $sql)
     & $Adb -s $Dev push $tmp /data/local/tmp/fl.sql *> $null; Remove-Item $tmp
-    $r = Sh "su -c 'am force-stop me.efesser.flauncher; sqlite3 /data/data/me.efesser.flauncher/app_flutter/db.sqlite < /data/local/tmp/fl.sql; rm /data/local/tmp/fl.sql'"
-    return $r
+    # Devuelve $null si salió bien; si no, el error real (nunca vacío).
+    $r = Root @("am force-stop me.efesser.flauncher", "sqlite3 /data/data/me.efesser.flauncher/app_flutter/db.sqlite < /data/local/tmp/fl.sql", "rc=`$?", "rm -f /data/local/tmp/fl.sql", "exit `$rc")
+    if ($r.Ok -and $r.Salida -notmatch 'Error') { return $null }
+    return (Texto-Error $r)
 }
 if ($flOk) {
     Titulo "FLauncher (launcher alternativo)"
@@ -390,13 +414,13 @@ if ($flOk) {
     $yaFl = $todos -contains 'me.efesser.flauncher'
     if (Preguntar "¿$(if ($yaFl) {'Configurar'} else {'Instalar'}) FLauncher y ponerlo como pantalla de inicio?") {
         if (-not $yaFl) { $r = (& $Adb -s $Dev install $ApkFLauncher 2>&1 | Out-String); if ($r -notmatch 'Success') { Mal "No se pudo instalar FLauncher: $r" } }
-        $r = Sh "cmd package set-home-activity me.efesser.flauncher/.MainActivity"
+        $r = (Invoke-BoxShell $Adb $Dev "cmd package set-home-activity me.efesser.flauncher/.MainActivity").Salida
         if ($r -match 'Success') {
             Ok "FLauncher es la pantalla de inicio."; Anotar "Se instaló un launcher más liviano y personalizable (FLauncher)."
             $restL.Add("choice /M `"Volver al launcher original ($($diag.Launcher))`"")
             $restL.Add("if not errorlevel 2 %ADB% -s %DEV% shell cmd package set-home-activity $($diag.Launcher)")
             $restL.Add("choice /M `"Desinstalar FLauncher`""); $restL.Add("if not errorlevel 2 %ADB% -s %DEV% shell pm uninstall me.efesser.flauncher")
-        } else { Aviso "No pude ponerlo como predeterminado automáticamente. Apretá HOME en el control y elegí FLauncher > 'Siempre'." }
+        } else { Aviso "No pude ponerlo como predeterminado automáticamente ($(if ($r) {$r} else {'sin respuesta de adb'})). Apretá HOME en el control y elegí FLauncher > 'Siempre'." }
         Sh "input keyevent KEYCODE_HOME" | Out-Null; Start-Sleep 10    # primer arranque: FLauncher crea su base de datos
         Guardar-Restaurar
 
@@ -407,8 +431,18 @@ if ($flOk) {
         if ($tieneRoot) {
             $tmpP = Join-Path $env:TEMP "fsp_$([guid]::NewGuid().ToString('N')).xml"; [IO.File]::WriteAllText($tmpP, $prefsFl)
             & $Adb -s $Dev push $tmpP /data/local/tmp/fsp.xml *> $null; Remove-Item $tmpP
-            $r = Sh "su -c 'am force-stop me.efesser.flauncher; D=/data/data/me.efesser.flauncher/shared_prefs; U=`$(stat -c %u /data/data/me.efesser.flauncher); mkdir -p `$D; cp /data/local/tmp/fsp.xml `$D/FlutterSharedPreferences.xml; chown -R `$U:`$U `$D; chmod 660 `$D/FlutterSharedPreferences.xml; restorecon -R `$D; rm /data/local/tmp/fsp.xml; grep -c highlight `$D/FlutterSharedPreferences.xml'"
-            if ($r -match '1') { Ok "Animación de resaltado de FLauncher desactivada (evita que el box se recaliente)." } else { Aviso "No pude desactivar la animación de resaltado: hacelo a mano (ver abajo)." }
+            $r = Root @(
+                "am force-stop me.efesser.flauncher",
+                "D=/data/data/me.efesser.flauncher/shared_prefs; U=`$(stat -c %u /data/data/me.efesser.flauncher)",
+                "mkdir -p `$D && cp /data/local/tmp/fsp.xml `$D/FlutterSharedPreferences.xml && chown -R `$U:`$U `$D && chmod 660 `$D/FlutterSharedPreferences.xml || exit 1",
+                "restorecon -R `$D", "rm -f /data/local/tmp/fsp.xml")
+            # Verificación: leer el archivo que quedó
+            $v = Root @("cat /data/data/me.efesser.flauncher/shared_prefs/FlutterSharedPreferences.xml")
+            if ($r.Ok -and $v.Salida -match 'app_highlight_animation_enabled" value="false"') { Ok "Animación de resaltado de FLauncher desactivada (evita que el box se recaliente)." }
+            else {
+                Mal "No pude desactivar la animación de resaltado: $(Texto-Error $(if (-not $r.Ok) { $r } else { $v }))"
+                Aviso "Hacelo a mano: en FLauncher, engranaje (Ajustes) > DESACTIVAR la animación de resaltado (App highlight animation)."
+            }
             Sh "input keyevent KEYCODE_HOME" | Out-Null
         } else {
             Aviso "IMPORTANTE: en FLauncher entrá al engranaje (Ajustes) y DESACTIVÁ la animación de resaltado de apps (App highlight animation)."
@@ -421,8 +455,13 @@ if ($flOk) {
             $chico = Join-Path $env:TEMP "fondo_tvbox.png"; Achicar-Imagen $Fondo $chico $tam[0] $tam[1]
             if ($tieneRoot -and $Perfil.instalar.flauncher.fondo_desde_marca) {
                 & $Adb -s $Dev push $chico /data/local/tmp/fondo.png *> $null
-                $r = Sh "su -c 'am force-stop me.efesser.flauncher; D=/data/data/me.efesser.flauncher/app_flutter; U=`$(stat -c %u `$D); cp /data/local/tmp/fondo.png `$D/wallpaper && chown `$U:`$U `$D/wallpaper && chmod 600 `$D/wallpaper; restorecon `$D/wallpaper; rm /data/local/tmp/fondo.png; ls `$D/wallpaper'"
-                if ($r -match 'wallpaper') { Ok "Fondo puesto ($($tam[0])x$($tam[1]))."; Anotar "Se puso el fondo de pantalla personalizado." } else { Aviso "No pude poner el fondo automáticamente." }
+                $r = Root @(
+                    "am force-stop me.efesser.flauncher",
+                    "D=/data/data/me.efesser.flauncher/app_flutter; U=`$(stat -c %u `$D)",
+                    "cp /data/local/tmp/fondo.png `$D/wallpaper && chown `$U:`$U `$D/wallpaper && chmod 600 `$D/wallpaper || exit 1",
+                    "restorecon `$D/wallpaper", "rm -f /data/local/tmp/fondo.png", "ls -l `$D/wallpaper")
+                if ($r.Ok -and $r.Salida -match 'wallpaper') { Ok "Fondo puesto ($($tam[0])x$($tam[1]))."; Anotar "Se puso el fondo de pantalla personalizado." }
+                else { Aviso "No pude poner el fondo automáticamente: $(Texto-Error $r)"; Info "Ponelo a mano: en FLauncher, engranaje > Wallpaper > elegir imagen." }
             } else {
                 & $Adb -s $Dev push $chico /sdcard/Pictures/fondo.png *> $null
                 Aviso "Fondo copiado a la memoria interna (Imágenes/fondo.png). Ponelo a mano: en FLauncher, engranaje > Wallpaper > elegir imagen."
@@ -440,12 +479,12 @@ if ($flOk) {
                    "INSERT OR IGNORE INTO apps_categories (category_id, app_package_name, `"order`") VALUES " + ($vals -join ",") + ";`n" +
                    "COMMIT;`n"
             $r = SqlFLauncher $sql
-            if ($r -match 'Error') { Aviso "No pude armar la fila Favoritos: $r" } else { Ok "Fila 'Favoritos': $($fav -join ', ')" }
+            if ($r) { Aviso "No pude armar la fila Favoritos: $r" } else { Ok "Fila 'Favoritos': $($fav -join ', ')" }
         }
         if ($ocultar.Count) {
             $lista = ($ocultar | ForEach-Object { "'$($_.paquete)'" }) -join ","
             $r = SqlFLauncher "UPDATE apps SET hidden=1 WHERE package_name IN ($lista);"
-            if ($r -match 'Error') { Aviso "No pude ocultar apps: $r" } else { Ok "Ocultas en FLauncher (siguen instaladas): $(($ocultar | ForEach-Object { $_.paquete }) -join ', ')"; Anotar "Se ocultaron del menú apps que no se usan (siguen instaladas)." }
+            if ($r) { Aviso "No pude ocultar apps: $r" } else { Ok "Ocultas en FLauncher (siguen instaladas): $(($ocultar | ForEach-Object { $_.paquete }) -join ', ')"; Anotar "Se ocultaron del menú apps que no se usan (siguen instaladas)." }
         }
         Sh "input keyevent KEYCODE_HOME" | Out-Null
     }
@@ -458,12 +497,28 @@ if ($localProp) {
     Info "Se crea /data/local.prop con: $($Perfil.sin_animacion_arranque.local_prop -join ' y ')"
     Info "Resultado: pantalla negra sin música hasta el menú. No toca /system. Se revierte borrando ese archivo."
     if (Preguntar "¿Quitar la animación de arranque?") {
-        $prev = Sh "su -c 'cat /data/local.prop 2>/dev/null'"
-        if ($prev) { $prev | Set-Content -Encoding ASCII (Join-Path $Bk "local.prop.original"); $restL.Add("rem Había un /data/local.prop previo: está en backup\local.prop.original") }
-        $lineas = ($Perfil.sin_animacion_arranque.local_prop -join '\n') + '\n'
-        $r = Sh "su -c `"printf '$lineas' > /data/local.prop && chown root:root /data/local.prop && chmod 0644 /data/local.prop && cat /data/local.prop`""
-        if ($r -match 'bootvideo') { Ok "Listo (se nota en el próximo reinicio)."; $lpAplicado = $true; Anotar "Se quitó el video de arranque del fabricante."; $restL.Add("choice /M `"Volver a activar el video de arranque`""); $restL.Add("if not errorlevel 2 %ADB% -s %DEV% shell su -c `"rm /data/local.prop`"") }
-        else { Mal "No se pudo crear /data/local.prop: $r" }
+        $lp = @($Perfil.sin_animacion_arranque.local_prop)
+        $dbg = Sh "getprop ro.debuggable"
+        if ($dbg -ne "1") { Aviso "En este box no aplica (ro.debuggable=$(if ($dbg) {$dbg} else {'vacío'})): se saltea." }
+        else {
+            $prev = Root @("if [ -f /data/local.prop ]; then cat /data/local.prop; fi")
+            if (-not $prev.Ok) { Mal "No pude leer /data/local.prop con root: $(Texto-Error $prev)"; Aviso "Se saltea este paso; el resto quedó aplicado." }
+            else {
+                if ($prev.Salida) { $prev.Salida | Set-Content -Encoding ASCII (Join-Path $Bk "local.prop.original"); $restL.Add("rem Había un /data/local.prop previo: está en backup\local.prop.original") }
+                # Las líneas van como argumentos de printf entre comillas simples (vienen del perfil: solo clave=valor)
+                $valoresLp = ($lp | ForEach-Object { "'" + ($_ -replace "'", '') + "'" }) -join ' '
+                $r = Root @("printf '%s\n' $valoresLp > /data/local.prop || exit 1", "chown root:root /data/local.prop || exit 1", "chmod 0644 /data/local.prop || exit 1")
+                # Verificación: leerlo de nuevo con root y comprobar cada línea
+                $v = Root @("cat /data/local.prop")
+                $faltan = @($lp | Where-Object { $v.Salida -notmatch ('(?m)^' + [regex]::Escape($_) + '\s*$') })
+                if ($r.Ok -and $v.Ok -and -not $faltan.Count) {
+                    Ok "/data/local.prop creado y verificado:"; $v.Salida -split "`n" | ForEach-Object { Info "  $($_.Trim())" }
+                    Ok "Listo (se nota en el próximo reinicio)."; $lpAplicado = $true; Anotar "Se quitó el video de arranque del fabricante."
+                    $restL.Add("choice /M `"Volver a activar el video de arranque`""); $restL.Add("if not errorlevel 2 %ADB% -s %DEV% shell `"su -c 'rm /data/local.prop'`"")
+                } elseif (-not $r.Ok) { Mal "No se pudo crear /data/local.prop: $(Texto-Error $r)" }
+                else { Mal "/data/local.prop no quedó bien. Faltan: $($faltan -join ', '). Contenido leído: $(Texto-Error $v)" }
+            }
+        }
         Guardar-Restaurar
     }
 }
