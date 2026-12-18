@@ -35,7 +35,18 @@ function Conectar-Box {
         $e = ((& $Adb devices) | Where-Object { $_ -match "^$([regex]::Escape((Dev)))\s+(\S+)" } | ForEach-Object { ($_ -split '\s+')[1] }) | Select-Object -First 1
         if ($e -eq 'device') { $script:Modelo = Sh "getprop ro.product.model"; return $true }
         if ($e -eq 'unauthorized') { UI-Log 'AVISO' "Aceptá 'Permitir depuración' en la TV y volvé a intentar." }
-        else { UI-Log 'AVISO' "No puedo conectar con $($script:Ip). ¿Misma red? ¿Depuración activada?" }
+        else {
+            UI-Log 'AVISO' "No puedo conectar con $($script:Ip). ¿Misma red? ¿Depuración activada?"
+            # Responde al ping pero el puerto 5555 está cerrado: las 3 soluciones y, si hay un box por USB, adb tcpip 5555.
+            $res = Probar-Conexion $Adb $script:Ip $Puerto 5
+            if ($res -eq 'sin-adb') {
+                $t = Textos-ErrorConexion $res $script:Ip
+                UI-Log 'AVISO' $t.Titulo; $n = 0; foreach ($l in $t.Lineas) { $n++; UI-Log 'INFO' "$n) $l" }
+                $ipUsb = Ofrecer-TcpipPorUsb $Adb $Puerto
+                if ($ipUsb -and $ipUsb -ne '?') { $script:Ip = $ipUsb }
+                if ($ipUsb) { & $Adb connect (Dev) *> $null; if (((& $Adb devices) -match "^$([regex]::Escape((Dev)))\s+device")) { $script:Modelo = Sh "getprop ro.product.model"; return $true } }
+            }
+        }
     }
     return $false
 }

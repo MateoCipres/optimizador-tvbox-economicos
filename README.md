@@ -27,12 +27,13 @@ No hace falta saber usarla: este programa da las órdenes por vos y te muestra t
    - lo que dice la caja contra lo real: versión de Android, RAM, chip y almacenamiento;
    - si tiene root y Google Play, y el nivel de Widevine (calidad en Netflix);
    - qué juegos y emuladores tiene, para protegerlos;
+   - **qué apps instaló el cliente** (Play Store, Downloader, APK/adb o después de la primera configuración del box): se listan como **"Apps del cliente (no se tocan)"**;
    - **señales de malware**: apps que se hacen pasar por el sistema, instaladores silenciosos, apps con nombres engañosos, conexiones a servidores raros.
    - Genera un **informe técnico** y un **informe para el cliente** (HTML lindo, para imprimir o mandar por WhatsApp).
 2. **Muestra un plan** y pregunta si querés seguir.
 3. Si aceptás, paso a paso y preguntando cada vez:
    - animaciones más rápidas, y fecha, hora y zona horaria automáticas;
-   - **quita apps basura de usuario conocidas** (guarda una copia de cada una antes);
+   - **quita apps basura de usuario conocidas**: solo las de `listas\bloat_conocido.txt` que no coincidan con `listas\proteger.txt` y que no sean del cliente (guarda una copia de cada una antes);
    - instala **SmartTube** (YouTube para TV sin publicidad);
    - instala **FLauncher** (launcher liviano) con tu fondo de pantalla y una fila de favoritos, y oculta las apps que molestan;
    - en boxes con perfil probado: quita el video o la animación de arranque (reversible).
@@ -46,6 +47,7 @@ No hace falta saber usarla: este programa da las órdenes por vos y te muestra t
 
 ## ¿Qué NO hace? (nunca)
 
+- ❌ **Tocar las apps que instaló el cliente** (prioridad máxima): ni desinstalar, ni deshabilitar, ni ocultar. Ver [Apps del cliente](#apps-del-cliente-no-se-tocan-nunca).
 - ❌ Formatear, hacer factory reset ni flashear.
 - ❌ Tocar la **tarjeta de memoria** (ROMs, partidas) ni `/system`.
 - ❌ Desinstalar o deshabilitar **apps de sistema**.
@@ -182,6 +184,16 @@ Sin `--perfil`, el programa busca solo un perfil que coincida con el box. Si no 
 | 2 | Malware dentro del sistema, pero hay root: se puede mitigar con cuidado. |
 | 3 | Malware de sistema que maneja el control o corre como sistema, o sin root: **solo mitigar y avisar al cliente** (cuenta de Google secundaria, bloquear IPs en el router). |
 
+## Apps del cliente: no se tocan nunca
+
+Regla de máxima prioridad, en `lib/proteccion.ps1`:
+
+- Una app de usuario **solo** se puede quitar si está en `listas/bloat_conocido.txt` **y** no coincide con `listas/proteger.txt` **y** no es del cliente. Cualquier otra app de usuario queda intacta, sin preguntar.
+- **App del cliente** = app de usuario instalada por Play Store (`com.android.vending`), Downloader (`com.esaba.downloader`) o el instalador de paquetes (APK), o instalada (también por adb) **después de la primera configuración del box** (`pm list packages -i` y `firstInstallTime`; la primera configuración es la instalación más vieja de las apps de sistema, + 1 hora). Si la instaló un malware conocido (`listas/malware_conocido.txt`), no cuenta como del cliente.
+- Se muestran como **"Apps del cliente (no se tocan)"** en el diagnóstico, en el plan, en la app (fila CLIENTE de la ficha) y en los informes técnico y del cliente. Tampoco se ocultan en FLauncher.
+- `listas/proteger.txt` protege además SmartTube, Downloader, Vertex, Kodi, VLC, MX Player, Netflix (oficial y mods), Disney+, Prime Video, Flow y YouTube, y las palabras clave **mod, player, stream, iptv, tv, play**: ante cualquier coincidencia, protegida. (Por eso `com.master.tv.market` y `com.android.mgstv`, aunque son basura conocida, hoy no se quitan.)
+- Apps modificadas o de origen no oficial (nombre con "mod", firma distinta a la de `listas/firmas_oficiales.txt`, instaladas por APK): no se tocan; el informe técnico las marca como **"origen no oficial"**, solo como dato.
+
 ## Menú Herramientas (`INICIAR.bat` → 3)
 
 | Opción | Para qué sirve |
@@ -282,7 +294,7 @@ Ver [`marca/LEEME.txt`](marca/LEEME.txt): poné `marca\fondo.png` y, si querés,
 
 **Dice "No encuentro ningún equipo en esa IP".** La PC y el box tienen que estar en el mismo router. Revisá la IP en el box: puede cambiar al reiniciarlo.
 
-**Dice "El box responde, pero no tiene activada la depuración".** Seguí el paso 3. En Android 11 o más nuevo puede llamarse "Depuración inalámbrica" y pedir un código de vinculación: el programa te guía.
+**Dice "El box responde (ping), pero el puerto 5555 ... está CERRADO".** Caso real: box MX10 que dice "Android 14.1" con parche de 2018 y solo trae "Depuración por USB" (sin depuración por red). El programa muestra 3 soluciones, en este orden: 1) reiniciar el box; 2) abrir el puerto con una app de terminal y root (`su`, y después `setprop service.adb.tcp.port 5555; stop adbd; start adbd`); 3) cable USB A-A al puerto OTG y `adb tcpip 5555`. **Si la PC ve un box por USB, ofrece hacer `adb tcpip 5555` automáticamente** y se conecta por red. Detalle en [GUIA_TECNICOS.html](GUIA_TECNICOS.html#puerto5555) y [GUIA_MANUAL.md](GUIA_MANUAL.md). En Android 11 o más nuevo (de verdad) también puede usarse "Depuración inalámbrica" con código de vinculación: el programa te guía.
 
 **No aparece el cartel "Permitir depuración".** En Opciones de desarrollador tocá "Revocar autorizaciones de depuración USB", desactivá y activá "Depuración USB", y ejecutá de nuevo. Si sigue igual, reiniciá el box.
 
@@ -316,6 +328,8 @@ Los informes de boxes nuevos son lo más útil. Ver [CONTRIBUIR.md](CONTRIBUIR.m
   - FLauncher with a custom wallpaper and favorites;
   - on boxes with a tested profile, removal of the boot animation via `/data/local.prop`.
 - **Never does:** factory reset, flashing, uninstalling or disabling system apps, writing to the SD card or `/system`, or touching games, emulators, the stock launcher or unknown packages.
+- **Top-priority rule: apps the customer installed are never touched** (no uninstall, disable or hide). A user app can only be removed if it is in `listas/bloat_conocido.txt`, does not match `listas/proteger.txt` and was not installed by the customer (Play Store, Downloader, APK/adb, or installed after the box's first setup). They are listed as "Apps del cliente (no se tocan)" in the diagnostic, the app and the reports.
+- **Box answers ping but port 5555 is closed** (e.g. an "Android 14.1" MX10 with only "USB debugging"): it detects it and shows 3 fixes in order (reboot; open the port from a root terminal app; USB A-A cable to the OTG port + `adb tcpip 5555`), and offers to run `adb tcpip 5555` itself when a box is connected over USB.
 - **Device profiles** live in `perfiles/`. Unknown boxes run in *safe mode* and produce a zip to share so a profile can be created.
 - **Downloads** (`descargas.bat`) fetch adb, FLauncher, SmartTube and scrcpy from their official sources and verify SHA256. No third-party binaries are in the repo.
 - **Manual mode:** [GUIA_MANUAL.md](GUIA_MANUAL.md) (Spanish) does everything by hand with `adb`, using the same commands as the script.

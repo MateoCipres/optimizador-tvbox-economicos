@@ -15,6 +15,8 @@ pasos, sin volver a empezar.
 
 ## REGLAS DE ORO (leelas siempre antes de empezar)
 
+0. **PRIORIDAD MÁXIMA: las apps que instaló el CLIENTE no se tocan nunca**
+   (ni desinstalar, ni deshabilitar, ni ocultar). Ver "Apps del cliente" en el paso 6.
 1. NUNCA formatees ni toques la tarjeta micro SD (ahí están los juegos).
 2. NUNCA hagas "factory reset" ni flashees sin backup y sin estar seguro.
 3. NUNCA desinstales ni deshabilites apps de SISTEMA. Solo se
@@ -50,6 +52,10 @@ pasos, sin volver a empezar.
    IP real. Dejá la red en DHCP.
 
 ## PASO 2. CONECTAR LA PC AL BOX
+
+> **¿El box responde al ping pero `adb connect` falla (puerto 5555 cerrado)?** Pasa en boxes como
+> el MX10 (dice "Android 14.1", parche de seguridad de 2018) que en Opciones de desarrollador solo
+> traen "Depuración por USB", sin depuración por red. Ver **"Puerto 5555 cerrado"** al final del paso 2.
 
 1. Abrí la carpeta herramientas\platform-tools.
 2. Clic en la barra de dirección de la carpeta, escribí  cmd  y Enter.
@@ -88,6 +94,40 @@ set ADB=%CD%\adb.exe
    Ctrl+V = pegar texto copiado en la PC (sirve con tildes y ñ)
    Arrastrar un .apk a la ventana = instalarlo.
    (--no-audio: el audio solo se puede pasar desde Android 11.)
+
+### Puerto 5555 cerrado (el box responde al ping pero no conecta)
+
+Caso real: box MX10 que dice "Android 14.1" con parche de seguridad de 2018. La IP responde
+(`ping 192.168.1.50` contesta), pero `adb connect` falla porque el puerto 5555 está cerrado, y en
+Opciones de desarrollador solo aparece "Depuración por USB" (no hay depuración por red).
+El kit lo detecta solo ("El box responde (ping), pero el puerto 5555 ... está CERRADO") y muestra
+estas 3 soluciones. Probalas EN ESTE ORDEN:
+
+1. **Reiniciar el box**: con "Depuración USB" activada, desenchufalo 10 segundos, enchufalo y
+   probá de nuevo. Algunos firmwares abren el puerto 5555 recién al arrancar.
+2. **Abrir el puerto con una app de terminal y root**: instalá en el box una app de terminal
+   (Termux o "Terminal Emulator", con el pendrive o con Downloader) y escribí:
+
+```
+su
+setprop service.adb.tcp.port 5555; stop adbd; start adbd
+```
+
+   (aceptá el cartel de Superuser si aparece). Después volvé a hacer `adb connect`.
+3. **Cable USB A-A al puerto OTG**: conectá la PC al puerto USB OTG del box (el marcado "OTG" o
+   el más cercano a la ficha de energía) con un cable USB macho-macho. En la tele aceptá
+   "¿Permitir depuración USB?". Después, en la ventana cmd:
+
+```
+adb devices
+adb tcpip 5555
+```
+
+   `adb devices` tiene que mostrar un número de serie (sin IP) y "device". Después de
+   `adb tcpip 5555`, desconectá el cable y hacé `adb connect IP:5555`.
+   Si la PC no ve el box por USB, puede faltar el driver USB de Google/ADB en Windows.
+   **El kit lo hace solo**: si al conectar detecta el puerto cerrado y hay un box por USB,
+   te ofrece hacer `adb tcpip 5555` automáticamente (y usa la IP que informa el box).
 
 ## PASO 3. DIAGNÓSTICO (solo mirar, no cambia nada)
 
@@ -213,7 +253,29 @@ Si sigue sin cambiar: a mano en Ajustes > Fecha y hora > Zona horaria.
 
 ## PASO 6. SACAR APPS BASURA
 
-A) Apps de USUARIO (aparecen con  pm list packages -3):
+**Apps del cliente: NO SE TOCAN NUNCA** (ni desinstalar, ni deshabilitar, ni ocultar).
+Antes de sacar nada, fijate quién instaló cada app de usuario y cuándo:
+
+```
+adb shell pm list packages -i -3
+adb shell dumpsys package NOMBRE.DEL.PAQUETE | findstr "firstInstallTime installerPackageName"
+```
+
+Es del cliente (no se toca) si:
+- `installer=com.android.vending` (Play Store), `com.esaba.downloader` (Downloader) o
+  `com.google.android.packageinstaller` / `com.android.packageinstaller` (la instaló con un APK), o
+- se instaló DESPUÉS de la primera configuración del box (por adb o como sea). La primera
+  configuración es la fecha de instalación más vieja de las apps de sistema (`firstInstallTime`).
+  Excepción: si el instalador es malware conocido (ej. `com.master.accessibility`), no la eligió el cliente.
+
+Tampoco se tocan SmartTube, Downloader, Vertex, Kodi, VLC, MX Player, Netflix (oficial y mods),
+Disney+, Prime Video, Flow, YouTube, ni nada cuyo nombre tenga mod, player, stream, iptv, tv o play
+(listas\proteger.txt). Apps modificadas o de origen no oficial (nombre con "mod", firma distinta a la
+oficial, instaladas por APK): tampoco se tocan; el informe técnico las marca como "origen no oficial"
+solo como dato.
+
+A) Apps de USUARIO (aparecen con  pm list packages -3): SOLO las de listas\bloat_conocido.txt,
+   que no coincidan con listas\proteger.txt y que no sean del cliente.
    Después del backup del APK (paso 4):
 
 ```
@@ -221,9 +283,10 @@ adb shell pm uninstall NOMBRE.DEL.PAQUETE
 ```
 
    Tiene que decir "Success".
-   Ejemplos encontrados en estos boxes: tiendas chinas
-   (com.master.tv.market), IPTV escondidas (com.android.mgstv),
-   apps que se instalan solas (com.master.xmessage).
+   Ejemplo encontrado en estos boxes: apps que se instalan solas
+   (com.master.xmessage, instalada por el malware de sistema).
+   (com.master.tv.market y com.android.mgstv también son basura, pero tienen "tv" en el nombre:
+   por la regla de proteger.txt quedan protegidas y no se sacan.)
    Para volver atrás:  adb install NOMBRE.apk  (el del backup).
 
 B) Apps de SISTEMA: NO se desinstalan NI se deshabilitan.

@@ -285,16 +285,64 @@ function Textos-ErrorConexion([string]$Resultado, [string]$Ip) {
             "Fijate que la PC y el box estén conectados al MISMO router/Wi-Fi.",
             "Revisá la IP en el box (Ajustes > Red). Puede cambiar si el box se reinició.",
             "Si el box está apagado o en reposo, encendelo y volvé a intentar.") } }
-        'sin-adb' { [pscustomobject]@{ Titulo = "El box responde, pero no tiene activada la 'depuración por red' (ADB)."; Lineas = @(
-            "Ajustes > Preferencias del dispositivo > Información (o 'Acerca de').",
-            "Tocá 7 veces 'Compilación' / 'Número de compilación' hasta que diga 'Ya sos desarrollador'.",
-            "Volvé a Ajustes > Opciones de desarrollador y activá 'Depuración USB' y, si existe, 'Depuración por red / ADB por red'.",
-            "En Android 11 o más nuevo puede aparecer 'Depuración inalámbrica' con código de vinculación (eso se hace desde INICIAR.bat).") } }
+        'sin-adb' { [pscustomobject]@{ Titulo = "El box responde (ping), pero el puerto 5555 de la depuración por red está CERRADO. Probá en este orden:"; Lineas = $script:SolucionesPuertoCerrado } }
         default { [pscustomobject]@{ Titulo = "No se pudo autorizar la conexión."; Lineas = @(
             "Si el cartel nunca apareció: en Opciones de desarrollador desactivá y volvé a activar 'Depuración USB', y tocá 'Revocar autorizaciones de depuración USB'.",
             "Si sigue igual, reiniciá el box.",
             "Si apretaste 'Cancelar' por error, volvé a intentar: el cartel vuelve a salir.") } }
     }
+}
+
+# Box que responde al ping pero con el puerto 5555 cerrado (caso real: MX10 que dice "Android 14.1" con parche de 2018,
+# y en Opciones de desarrollador solo trae "Depuración por USB", sin depuración por red). Las 3 soluciones, en orden:
+$script:SolucionesPuertoCerrado = @(
+    "REINICIAR EL BOX: con 'Depuración USB' activada (Ajustes > Opciones de desarrollador), desenchufalo 10 segundos, volvé a enchufarlo y probá de nuevo. Algunos firmwares abren el puerto 5555 recién al arrancar.",
+    "ABRIR EL PUERTO CON UNA APP DE TERMINAL Y ROOT: instalá en el box una app de terminal (ej. Termux o 'Terminal Emulator', con el pendrive o Downloader), escribí  su  (aceptá el cartel de Superuser) y después:  setprop service.adb.tcp.port 5555; stop adbd; start adbd   Después volvé a conectar.",
+    "CABLE USB A-A AL PUERTO OTG: conectá la PC al puerto USB OTG del box (el marcado 'OTG' o el que está más cerca de la ficha de energía) con un cable USB macho-macho y ejecutá  adb tcpip 5555  (si la PC ve el box por USB, el kit te ofrece hacerlo solo). Después desconectá el cable y conectá por red.")
+
+# Boxes conectados por USB (cable A-A al puerto OTG): seriales sin ":" en "adb devices". Devuelve {Serial, Estado, Modelo}.
+function Buscar-BoxesUsb([string]$Adb) {
+    & $Adb start-server *> $null
+    @((& $Adb devices 2>$null) | Where-Object { $_ -match '^(\S+)\s+(device|unauthorized|offline)\s*$' -and $Matches[1] -notmatch ':' -and $Matches[1] -notmatch '^emulator-' } | ForEach-Object {
+        $c = $_ -split '\s+'
+        $mod = if ($c[1] -eq 'device') { (& $Adb -s $c[0] shell getprop ro.product.model 2>$null | Out-String).Trim() } else { "" }
+        [pscustomobject]@{ Serial = $c[0]; Estado = $c[1]; Modelo = $mod }
+    })
+}
+
+# IP del box (Wi-Fi o cable) leída por USB. "" si no tiene.
+function Leer-IpBox([string]$Adb, [string]$Serial) {
+    $t = (& $Adb -s $Serial shell "ip -f inet addr show wlan0; ip -f inet addr show eth0" 2>$null | Out-String)
+    foreach ($m in [regex]::Matches($t, 'inet (\d{1,3}(\.\d{1,3}){3})/')) { if ($m.Groups[1].Value -notmatch '^127\.') { return $m.Groups[1].Value } }
+    $t = (& $Adb -s $Serial shell "ip route" 2>$null | Out-String)
+    if ($t -match 'src (\d{1,3}(\.\d{1,3}){3})') { return $Matches[1] }
+    return ""
+}
+
+# Hace "adb tcpip <puerto>" en un box conectado por USB (abre la depuración por red). Devuelve la IP del box o "".
+function Activar-RedPorUsb([string]$Adb, [string]$Serial, [int]$Puerto = 5555) {
+    $ip = Leer-IpBox $Adb $Serial
+    $r = Invoke-AdbRaw $Adb "-s $Serial tcpip $Puerto"
+    UI-Log 'INFO' "adb tcpip ${Puerto}: $(if ($r) { $r } else { 'sin mensaje' })"
+    if ($r -match 'error|not found|failed') { return "" }
+    Start-Sleep 4    # adbd se reinicia en modo red
+    return $ip
+}
+
+# Si hay un box por USB, ofrece hacer "adb tcpip 5555" automáticamente.
+# Devuelve la IP del box, '?' si se hizo pero no se pudo leer la IP, o "" si no se hizo.
+function Ofrecer-TcpipPorUsb([string]$Adb, [int]$Puerto = 5555) {
+    $usb = @(Buscar-BoxesUsb $Adb)
+    if (-not $usb.Count) { return "" }
+    $b = $usb[0]
+    if ($b.Estado -eq 'unauthorized') { UI-Log 'AVISO' "Hay un box por USB ($($b.Serial)) pero falta aceptar 'Permitir depuración USB' en la TV. Aceptalo y volvé a intentar."; return "" }
+    if ($b.Estado -ne 'device') { UI-Log 'AVISO' "Hay un box por USB ($($b.Serial)) pero no responde (offline). Desconectá y volvé a conectar el cable."; return "" }
+    UI-Log 'OK' "Encontré un box conectado por USB: $(if ($b.Modelo) { $b.Modelo } else { $b.Serial })."
+    if (-not (Confirmar "¿Abrir la depuración por red en ese box ahora (adb tcpip $Puerto)?" $true)) { return "" }
+    $ip = Activar-RedPorUsb $Adb $b.Serial $Puerto
+    if ($ip) { UI-Log 'OK' "Listo: puerto $Puerto abierto. IP del box: $ip. Ya podés desconectar el cable USB." }
+    else { UI-Log 'AVISO' "Hice 'adb tcpip $Puerto', pero no pude leer la IP del box: fijate en Ajustes > Red."; return '?' }
+    return $ip
 }
 
 # Pasos para activar la depuración y encontrar la IP (los mismos de GUIA_TECNICOS.html). Lista de {Titulo, Lineas}.

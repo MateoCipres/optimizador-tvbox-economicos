@@ -3,6 +3,7 @@
 | Box (como se vende) | Chip / placa | Android que dice / real | RAM que dice / real | Perfil | Estado | Notas |
 |---|---|---|---|---|---|---|
 | Game TV Stick "Q9 Max" (GameBox, stick con juegos en micro SD) | Amlogic S905W (GXL), placa p212 | 12.1 / **7.1.2** | 2 GB / **1 GB** | [`perfiles/q9max-s905w.json`](perfiles/q9max-s905w.json) | ✅ Probado | Root abierto (userdebug). Malware de sistema `com.master.accessibility` (no se puede quitar sin riesgo). Juegos OK después de optimizar. Netflix L3 (máx. SD). FLauncher sin animación de resaltado: 87 °C → 65 °C. |
+| MX10 (box genérico) | ? (sin diagnóstico todavía) | 14.1 / ? (parche de seguridad 2018: casi seguro mucho más viejo) | ? | - | ❌ No conecta por red | Responde al ping pero el **puerto 5555 está cerrado** y en Opciones de desarrollador solo trae "Depuración por USB". Soluciones, en orden: reiniciar; `setprop service.adb.tcp.port 5555; stop adbd; start adbd` desde una terminal con root; cable USB A-A al puerto OTG y `adb tcpip 5555` (el kit lo ofrece solo si ve el box por USB). |
 
 ¿Probaste otro box? Mandá tu informe: ver [CONTRIBUIR.md](CONTRIBUIR.md).
 
@@ -16,6 +17,7 @@ Estados: ✅ probado completo · 🟡 solo diagnóstico / modo seguro · ❌ pro
 
 - Fecha y hora automáticas, zona horaria, animaciones a 0.5x.
 - 3 apps basura de usuario desinstaladas, con backup del APK: `com.master.xmessage`, `com.master.tv.market`, `com.android.mgstv` (IPTV disfrazada). No volvieron después de reiniciar.
+  *Desde el 2026-12-18 (regla "apps del cliente no se tocan"): `com.master.tv.market` y `com.android.mgstv` tienen "tv" en el nombre, palabra clave protegida en `listas/proteger.txt`, así que el kit ya no las quita. Solo propone `com.master.xmessage` (la instala el malware de sistema).*
 - Sin video ni música de arranque (`/data/local.prop`, reversible): arranca en negro en ~40 s.
 - SmartTube instalado.
 - FLauncher como inicio, con fondo propio y una fila de Favoritos: GameBox (juegos), SmartTube, Netflix y Play Store.

@@ -16,6 +16,7 @@ param(
 $ErrorActionPreference = "Continue"
 $Kit = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)   # raíz del proyecto (lib\..)
 $Adb = @((Join-Path $Kit "herramientas\platform-tools\adb.exe"), (Join-Path $Kit "platform-tools\adb.exe")) | Where-Object { Test-Path $_ } | Select-Object -First 1
+. (Join-Path $Kit "lib\proteccion.ps1")    # apps del cliente (no se tocan nunca)
 
 # Marca del informe (opcional): marca\marca.json. Sin archivo se usa un estilo neutro.
 function Leer-Marca {
@@ -45,6 +46,8 @@ function Escribir-Html([string]$Carpeta) {
     $noArr = & $lis $D.cliente_no_arreglable
     $recs  = & $lis $D.cliente_recomendaciones
     $juegos = Esc $D.cliente_juegos
+    $cli = @($D.apps_cliente | Where-Object { $_ })
+    $cliHtml = if ($cli.Count) { "<h2>Apps del cliente (no se tocan)</h2>`n<ul>`n" + (($cli | ForEach-Object { "<li>$(Esc $_.paquete)</li>" }) -join "`n") + "`n<li><i>Estas apps las instalaste vos: no se desinstalaron, no se deshabilitaron ni se ocultaron.</i></li>`n</ul>" } else { "" }
     $nivelTxt = Esc $D.nivel_cliente
     $nivelCls = "n$($D.nivel)"
     $fuente = [string]$Marca.fuente_titulos
@@ -96,6 +99,8 @@ $hecho
 
 <h2>Tus juegos</h2>
 <ul><li>$juegos</li></ul>
+
+$cliHtml
 
 <h2>Lo que no se puede arreglar</h2>
 <ul>
@@ -232,6 +237,10 @@ foreach ($l in $dumpPk) {
     elseif ($l -match '^\s+lastUpdateTime=(.+)$' -and -not $hidden) { $cur.last = $Matches[1].Trim() }
     elseif ($l -match '^\s+versionName=(.+)$' -and -not $cur.version) { $cur.version = $Matches[1].Trim() }
 }
+# Apps del cliente (Play Store, Downloader, APK/adb o instaladas después de la primera configuración): no se tocan nunca.
+$infoPk = Leer-InfoPaquetes $Adb $Dev $dumpPk
+$appsCliente = @(Detectar-AppsCliente $infoPk $Kit)
+$primeraConfig = Primera-Configuracion $infoPk
 $uid2pk = @{}; foreach ($p in $pk.Values) { if ($p.uid) { if (-not $uid2pk[$p.uid]) { $uid2pk[$p.uid] = @() }; $uid2pk[$p.uid] += $p.paquete } }
 
 # Servicios de accesibilidad
@@ -280,7 +289,8 @@ foreach ($p in $pk.Values) {
     }
     if ($p.first -match '^(\d{4}-\d\d-\d\d \d\d:\d\d)') {
         $fi = [datetime]::ParseExact($Matches[1], 'yyyy-MM-dd HH:mm', $null)
-        if (($hoy - $fi).TotalDays -lt 7 -and $fi.Year -gt 2015 -and $n -notmatch '^com\.google\.|^com\.android\.vending$|smarttube|flauncher|esaba\.downloader') { Hallazgo "MEDIA" $n "Instalada hace menos de 7 días ($($p.first)) sin que sea una app conocida" }
+        $porCliente = $infoPk[$n] -and $script:InstaladoresCliente.Contains([string]$infoPk[$n].instalador)
+        if (($hoy - $fi).TotalDays -lt 7 -and $fi.Year -gt 2015 -and -not $porCliente -and $n -notmatch '^com\.google\.|^com\.android\.vending$|smarttube|flauncher|esaba\.downloader') { Hallazgo "MEDIA" $n "Instalada hace menos de 7 días ($($p.first)) sin que sea una app conocida" }
     }
     if ($esSys -and $p.flags -match 'UPDATED_SYSTEM_APP' -and $n -notmatch $vendorRx) { Hallazgo "MEDIA" $n "App de sistema de terceros que se actualizó sola fuera de /system (última: $($p.last))" }
 }
@@ -420,6 +430,14 @@ if ($conex.Count) { $conex | ForEach-Object { Tec ("  {0,-16}:{1,-5} uid={2,-6} 
 Tec ""; Tec "JUEGOS / DATOS A PROTEGER:"
 Tec "  Apps: $($pkJuegos -join ', ')"
 Tec "  Carpetas: $($carpJuegos -join ', ')"
+Tec ""; Tec "APPS DEL CLIENTE (no se tocan: ni desinstalar, ni deshabilitar, ni ocultar):"
+Tec "  Primera configuración del box: $(if ($primeraConfig) { $primeraConfig.ToString('yyyy-MM-dd HH:mm') } else { '(no se pudo calcular)' })"
+if ($appsCliente.Count) {
+    foreach ($a in $appsCliente) {
+        Tec ("  {0,-38} {1} | instalador: {2} | {3}{4}" -f $a.paquete, $a.por, $a.instalador, $(if ($a.instalada) { "instalada $($a.instalada)" } else { "fecha ?" }), $(if ($a.firma) { " | firma $($a.firma)" } else { "" }))
+        if (@($a.origen_no_oficial).Count) { Tec "      origen no oficial (solo como dato, no se toca): $(@($a.origen_no_oficial) -join '; ')" }
+    }
+} else { Tec "  ninguna detectada" }
 Tec ""; Tec "NIVEL DE LIMPIEZA RECOMENDADO: $nivel"; $motivos | ForEach-Object { Tec "  - $_" }
 Tec ""; Tec "PAQUETES (paquete | uid | sharedUser | flags | codePath | instalado | actualizado)"; Tec ("-" * 78)
 $pk.Values | Sort-Object paquete | ForEach-Object { Tec ("{0} | {1} | {2} | {3} | {4} | {5} | {6}" -f $_.paquete, $_.uid, $_.shared, $_.flags, ($_.codePaths -join ' + '), $_.first, $_.last) }
@@ -436,6 +454,8 @@ $datos = [ordered]@{
     android_dice = $androidDice; android_falso = $androidFalso; ram_dice_mb = $ramDiceMb; ram_comercial_mb = $ramComercial; ram_inflada = $ramInflada
     chip = $chip; nucleos = $nucleos; build_type = $buildType; play_store = [bool]$vendVer; servicios_google = [bool]$gmsVer; volumenes_externos = $volExt.Count
     malware_firmware = @($enFirmware)
+    apps_cliente = @($appsCliente | ForEach-Object { [ordered]@{ paquete = $_.paquete; instalador = $_.instalador; por = $_.por; instalada = $_.instalada; origen_no_oficial = @($_.origen_no_oficial) } })
+    primera_configuracion = $(if ($primeraConfig) { $primeraConfig.ToString('s') } else { "" })
 }
 $datos | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 (Join-Path $Out "datos.json")
 Escribir-Html $Out
@@ -448,10 +468,11 @@ Write-Host ("RAM       : dice {0} | real ~{1} | libre {2} MB" -f (Gb $ramDiceMb)
 Write-Host "Build     : $buildType/$buildTags | root: $root | GMS: $(if ($gmsVer) {'sí'} else {'no'}) | Play Store: $(if ($vendVer) {'sí'} else {'no'})"
 Write-Host "Widevine  : $widevine"
 Write-Host "Juegos    : $($pkJuegos.Count) apps, $($carpJuegos.Count) carpetas"
+Write-Host "Apps del cliente (no se tocan): $(if ($appsCliente.Count) { ($appsCliente | ForEach-Object { $_.paquete }) -join ', ' } else { 'ninguna detectada' })" -ForegroundColor Green
 Write-Host "Señales de malware: $($hall.Count) (graves: $($graves.Count))" -ForegroundColor $(if ($graves.Count) {'Red'} else {'Green'})
 $graves | Sort-Object paquete,detalle -Unique | Select-Object -First 10 | ForEach-Object { Write-Host "  - [$($_.sev)] $($_.paquete): $($_.detalle)" -ForegroundColor Red }
 Write-Host "NIVEL RECOMENDADO: $nivel" -ForegroundColor $(switch ($nivel) { 1 {'Green'} 2 {'Yellow'} 3 {'Red'} })
 $motivos | ForEach-Object { Write-Host "  - $_" }
 Write-Host "Informes: $Out" -ForegroundColor Cyan
 
-[pscustomobject]@{ Carpeta = $Out; Nivel = $nivel; Root = $root; HayJuegos = $hayJuegos; Modelo = $modelo; Device = (P "ro.product.device"); Plataforma = $plataforma; Fingerprint = $fp; Launcher = $launcher; Sdk = $sdk }
+[pscustomobject]@{ Carpeta = $Out; Nivel = $nivel; Root = $root; HayJuegos = $hayJuegos; AppsCliente = @($appsCliente | ForEach-Object { $_.paquete }); Modelo = $modelo; Device = (P "ro.product.device"); Plataforma = $plataforma; Fingerprint = $fp; Launcher = $launcher; Sdk = $sdk }

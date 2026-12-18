@@ -22,7 +22,7 @@ Copiá `perfiles/q9max-s905w.json` y cambiá:
 |---|---|
 | `coincide` | Cómo se reconoce el box: `modelo` (`ro.product.model`), `device` (`ro.product.device`), `plataforma` (`ro.board.platform`), `fingerprint_contiene`. Todo lo que pongas tiene que coincidir. |
 | `ajustes` | Animaciones, hora automática y zona horaria. |
-| `desinstalar_apps_usuario` | **Solo apps de usuario** (en `/data/app`) que sean basura comprobada. El script igual verifica que no sean de sistema ni estén protegidas, y hace backup del APK. |
+| `desinstalar_apps_usuario` | Descripción de apps basura de este box. **Solo cuentan las que también están en `listas/bloat_conocido.txt`**: el perfil no puede agregar otras. El script igual verifica que no sean de sistema, ni protegidas, ni **del cliente**, y hace backup del APK. |
 | `ocultar_en_flauncher` | Apps de sistema que molestan: se ocultan del menú, no se tocan. |
 | `proteger` | Paquetes que **nunca** se tocan: juegos, emuladores, frontend, launcher original, control remoto. |
 | `instalar` | SmartTube / FLauncher, favoritos y fondo. |
@@ -37,7 +37,10 @@ Reglas para aceptar un perfil:
 ## Listas
 
 - `listas/malware_conocido.txt`: `tipo|valor|descripción|nivel` (nivel 1 = app de usuario que se puede quitar; 2-3 = grave / de sistema, solo se informa).
-- `listas/proteger.txt`: palabras clave (`kw:`) y paquetes (`pkg:`) que nunca se tocan.
+- `listas/proteger.txt`: palabras clave (`kw:`) y paquetes (`pkg:`) que nunca se tocan. Ante cualquier coincidencia, protegida.
+- `listas/bloat_conocido.txt`: `paquete|qué es`. Las **únicas** apps de usuario que se pueden proponer quitar (si no coinciden con `proteger.txt` y no las instaló el cliente).
+- `listas/firmas_oficiales.txt`: `paquete|firma` de apps oficiales, solo para marcar "origen no oficial" en el informe técnico (nunca para quitar nada).
+- **Regla de máxima prioridad:** las apps que instaló el cliente no se tocan nunca (ni desinstalar, ni deshabilitar, ni ocultar). No agregues a `bloat_conocido.txt` apps que el cliente pueda haber elegido instalar.
 - `listas/juegos_keywords.txt`: palabras que identifican juegos y emuladores.
 
 ## Código

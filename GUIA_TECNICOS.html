@@ -35,7 +35,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 </head>
 <body>
 <header><p class="marca">optiTECH TV Box</p><p>Guía para técnicos · by Troya Tech</p></header>
-<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#app">La app</a><a href="#usar">Consola</a><a href="#errores">Errores</a><a href="#herramientas">Herramientas</a><a href="#temperatura">Temperatura</a><a href="#teclado">Teclado y juegos</a><a href="#cliente">Entregar al cliente</a><a href="#terminar">Al terminar</a><a href="#manual">Modo manual</a><a href="#faq">Preguntas</a></nav>
+<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#app">La app</a><a href="#usar">Consola</a><a href="#errores">Errores</a><a href="#puerto5555">Puerto 5555 cerrado</a><a href="#apps-cliente">Apps del cliente</a><a href="#herramientas">Herramientas</a><a href="#temperatura">Temperatura</a><a href="#teclado">Teclado y juegos</a><a href="#cliente">Entregar al cliente</a><a href="#terminar">Al terminar</a><a href="#manual">Modo manual</a><a href="#faq">Preguntas</a></nav>
 <main>
 
 <h2 id="rapido">Resumen en 30 segundos</h2>
@@ -54,6 +54,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 
 <div class="card nunca">
 <h3>Lo que el programa NUNCA hace</h3>
+<p><b>PRIORIDAD MÁXIMA: las apps que instaló el cliente no se tocan nunca</b> (ni desinstalar, ni deshabilitar, ni ocultar). <a href="#apps-cliente">Ver cómo las detecta</a>.</p>
 <p>No formatea, no hace reset de fábrica, no flashea, no borra apps del sistema, <b>no toca la tarjeta de memoria</b> (juegos y partidas) ni los juegos, emuladores o el launcher original. Tampoco inicia sesión en cuentas ni ve contraseñas: eso lo hace el cliente (con el <a href="#google">inicio de sesión de Google asistido</a>, el programa solo abre la pantalla).</p>
 </div>
 
@@ -155,7 +156,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 
 <div class="card aviso">
 <h3>Box desconocido = MODO SEGURO</h3>
-<p>Si el box no está en la lista de perfiles, el programa solo hace lo básico y seguro: diagnóstico, ajustes, quitar apps basura conocidas, SmartTube y FLauncher (opcional), sin usar root ni cambios avanzados.</p>
+<p>Si el box no está en la lista de perfiles, el programa solo hace lo básico y seguro: diagnóstico, ajustes, quitar apps basura conocidas (solo las de <code>listas\bloat_conocido.txt</code>), SmartTube y FLauncher (opcional), sin usar root ni cambios avanzados.</p>
 <p>Además genera <b>para_crear_perfil.zip</b> dentro de la carpeta <code>salida</code>. <b>Mandá ese archivo</b> a quien mantiene el proyecto (ver CONTRIBUIR.md) para que se agregue el perfil de ese box.</p>
 </div>
 
@@ -164,8 +165,8 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <details><summary>"No encuentro ningún equipo en esa IP"</summary>
 <ul><li>La PC y el box tienen que estar en el <b>mismo router</b>. Algunas redes de "invitados" separan los equipos: usá la red principal.</li>
 <li>Revisá la IP en el box: <b>cambia</b> si se reinició.</li><li>Box encendido, no en reposo.</li></ul></details>
-<details><summary>"El box responde, pero no tiene activada la depuración"</summary>
-<p>Seguí <a href="#depuracion">Activar la depuración</a>. Activá también "ADB por red" si existe. Si no existe y el box es Android 11 o más nuevo, usá "Depuración inalámbrica" con código.</p></details>
+<details><summary>"El box responde (ping), pero el puerto 5555 ... está CERRADO"</summary>
+<p>Ver <a href="#puerto5555">Responde pero el puerto 5555 está cerrado</a>: las 3 soluciones en orden. Si el box es Android 11 o más nuevo de verdad y muestra "Depuración inalámbrica" con código, también se puede usar eso (INICIAR.bat lo pregunta).</p></details>
 <details><summary>No aparece el cartel "Permitir depuración" en la TV</summary>
 <ol><li>Opciones de desarrollador → <b>Revocar autorizaciones de depuración USB</b>.</li><li>Desactivá y activá <b>Depuración USB</b>.</li><li>Ejecutá INICIAR.bat de nuevo. Si sigue, reiniciá el box.</li></ol>
 <p>Si apretaste "Cancelar" por error, volvé a ejecutar: el cartel vuelve a salir.</p></details>
@@ -181,6 +182,35 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <p>Esperá 3 minutos: algunos boxes tardan. Si se quitó la animación de arranque, el arranque es <b>en negro y sin música</b> (es normal). Si no arranca, desenchufalo 10 segundos y volvé a enchufar. Cuando vuelva, ejecutá <code>restaurar.bat</code>.</p></details>
 <details><summary>Un juego no anda después de optimizar</summary>
 <p>El programa no toca juegos, emuladores ni la tarjeta. Probá: reiniciar el box, sacar y poner la tarjeta con el box apagado. Si sigue, ejecutá <code>restaurar.bat</code> de esa carpeta y avisá a quien mantiene el proyecto (ver CONTRIBUIR.md).</p></details>
+
+<h2 id="puerto5555">Responde pero el puerto 5555 está cerrado</h2>
+<div class="card aviso">
+<p><b>Caso real:</b> box <b>MX10</b> que dice "Android 14.1" con parche de seguridad de <b>2018</b>. La IP responde al ping, pero el puerto 5555 (depuración por red) está cerrado, y en Opciones de desarrollador solo aparece <b>"Depuración por USB"</b>: no hay depuración por red.</p>
+<p>El programa lo detecta solo (responde al ping + puerto 5555 cerrado) y muestra estas 3 soluciones. Probalas <b>en este orden</b>:</p>
+<ol>
+<li><b>Reiniciar el box.</b> Con "Depuración USB" activada, desenchufalo 10 segundos, enchufalo y probá de nuevo. Algunos firmwares abren el puerto 5555 recién al arrancar.</li>
+<li><b>Abrir el puerto con una app de terminal y root.</b> Instalá en el box una app de terminal (Termux o "Terminal Emulator", con el pendrive o con Downloader) y escribí:
+<pre>su
+setprop service.adb.tcp.port 5555; stop adbd; start adbd</pre>
+Aceptá el cartel de Superuser si aparece y volvé a conectar desde la PC.</li>
+<li><b>Cable USB A-A al puerto OTG + <code>adb tcpip 5555</code>.</b> Conectá la PC al puerto USB <b>OTG</b> del box (el marcado "OTG" o el más cercano a la ficha de energía) con un cable USB <b>macho-macho</b> y aceptá "¿Permitir depuración USB?" en la TV. <b>El programa lo hace solo:</b> si detecta el puerto cerrado y hay un box conectado por USB, te ofrece hacer <code>adb tcpip 5555</code> automáticamente, lee la IP del box y se conecta por red. Después podés desconectar el cable. A mano: <code>adb devices</code> (tiene que mostrar un número de serie y "device") y <code>adb tcpip 5555</code>. Si la PC no ve el box por USB, puede faltar el driver USB de ADB en Windows.</li>
+</ol>
+<p>Ojo: <code>adb tcpip 5555</code> dura hasta que el box se reinicia. Si el cliente lo reinicia, hay que repetirlo (o usar la solución 2).</p>
+</div>
+
+<h2 id="apps-cliente">Apps del cliente: no se tocan nunca</h2>
+<div class="card nunca">
+<p><b>Regla de máxima prioridad.</b> Las apps que instaló el cliente <b>no se desinstalan, no se deshabilitan ni se ocultan</b> en FLauncher. El programa no pregunta: directamente no las toca.</p>
+<p>Solo se puede quitar una app de usuario si está en <code>listas\bloat_conocido.txt</code> <b>y</b> no coincide con <code>listas\proteger.txt</code> <b>y</b> no es del cliente. Cualquier otra app de usuario queda intacta.</p>
+</div>
+<p><b>Cómo detecta las apps del cliente</b> (con <code>pm list packages -i</code> y <code>firstInstallTime</code>): son apps de usuario que</p>
+<ul>
+<li>instaló <b>Play Store</b> (<code>com.android.vending</code>), <b>Downloader</b> (<code>com.esaba.downloader</code>) o el <b>instalador de paquetes</b> (un APK), o</li>
+<li>se instalaron <b>después de la primera configuración del box</b> (por adb o como sea). La primera configuración es la fecha de instalación más vieja de las apps de sistema (el primer arranque), más 1 hora de margen. Excepción: si las instaló un malware conocido (ej. <code>com.master.accessibility</code>), no las eligió el cliente.</li>
+</ul>
+<p>Se muestran como <b>"Apps del cliente (no se tocan)"</b> en el diagnóstico (consola), en la app (ficha del diagnóstico, fila CLIENTE), en el plan y en los informes (técnico y del cliente).</p>
+<p><b>Además, siempre protegidas</b> (<code>listas\proteger.txt</code>): SmartTube, Downloader, Vertex, Kodi, VLC, MX Player, Netflix (oficial y mods), Disney+, Prime Video, Flow y YouTube, y cualquier app cuyo nombre tenga <b>mod, player, stream, iptv, tv o play</b>. Ante cualquier coincidencia: protegida.</p>
+<p><b>Apps modificadas o de origen no oficial</b> (nombre con "mod", firma distinta a la oficial en <code>listas\firmas_oficiales.txt</code>, instaladas por APK): no se tocan. En el informe técnico figuran como <b>"origen no oficial"</b>, solo como dato.</p>
 
 <h2 id="herramientas">Menú Herramientas (INICIAR.bat → 3)</h2>
 <p>Herramientas para el día a día del service. Usan solo <b>adb</b> (Google) y <b>scrcpy</b> (código abierto, Apache 2.0); no instalan nada en la PC ni dejan nada instalado en el box.</p>

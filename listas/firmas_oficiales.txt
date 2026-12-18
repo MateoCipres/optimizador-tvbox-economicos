@@ -1,0 +1,8 @@
+# Firmas oficiales de apps conocidas. Se usan SOLO para marcar en el informe técnico una app del cliente como
+# "origen no oficial" (firma distinta a la oficial). Nunca se usa para quitar ni tocar nada.
+# Formato: paquete|firma   (la firma es el número hexadecimal que muestra
+#   "dumpsys package <paquete> | grep signatures"  ->  signatures=PackageSignatures{... [ESTE]} )
+# El informe técnico (tecnico.txt, sección APPS DEL CLIENTE) muestra la firma de cada app del cliente:
+# copiá acá la de una app instalada desde Play Store para usarla de referencia.
+# Ejemplo (no real):
+# com.netflix.mediaclient|1a2b3c4d

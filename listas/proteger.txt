@@ -3,7 +3,9 @@
 # "pkg:" = paquete exacto.
 # Además se protegen siempre: el launcher original del box, todo lo que coincida con
 # listas/juegos_keywords.txt y todas las apps de sistema (el script nunca desinstala apps de sistema).
-# REGLA DE ORO: lo que no está en un perfil o en malware_conocido.txt (nivel 1) es DESCONOCIDO y NO se toca.
+# REGLA DE ORO: una app de usuario solo se quita si está en bloat_conocido.txt Y no coincide con esta lista
+# Y no la instaló el cliente (ver lib\proteccion.ps1). Todo lo demás NO se toca.
+# Ante CUALQUIER coincidencia (paquete exacto o palabra clave en el nombre): protegida.
 kw:launcher
 kw:inputmethod
 kw:keyboard
@@ -28,3 +30,48 @@ pkg:com.esaba.downloader
 # Malware que corre como UID system y maneja el control/mouse: NO tocar (puede romper el control remoto).
 # Solo bloquear sus servidores en el router.
 pkg:com.master.accessibility
+
+# ---- Apps que suele instalar el CLIENTE (y sus versiones modificadas): nunca se tocan
+# SmartTube
+kw:smarttube
+pkg:com.teamsmart.videomanager.tv
+pkg:com.liskovsoft.smarttubetv
+pkg:com.liskovsoft.smarttubetv.beta
+# Downloader (AFTVnews)
+kw:downloader
+# Vertex
+kw:vertex
+# Kodi
+kw:kodi
+pkg:org.xbmc.kodi
+# VLC
+kw:vlc
+pkg:org.videolan.vlc
+# MX Player
+kw:mxtech
+kw:mxplayer
+pkg:com.mxtech.videoplayer.ad
+pkg:com.mxtech.videoplayer.pro
+pkg:com.mxtech.videoplayer.television
+# Netflix (oficial y mods)
+kw:netflix
+# Disney+
+kw:disney
+pkg:com.disney.disneyplus
+# Prime Video
+kw:primevideo
+kw:amazonvideo
+kw:avod
+pkg:com.amazon.amazonvideo.livingroom
+pkg:com.amazon.avod.thirdpartyclient
+# Flow
+kw:flow
+# YouTube
+kw:youtube
+# Palabras clave generales: apps de video, IPTV y mods
+kw:mod
+kw:player
+kw:stream
+kw:iptv
+kw:tv
+kw:play

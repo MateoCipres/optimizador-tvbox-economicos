@@ -381,7 +381,8 @@ function Mostrar-Ayuda($err) {
     $U.AyudaLista.Children.Clear()
     $tit = New-Object Windows.Controls.TextBlock; $tit.Text = $err.Titulo; $tit.FontWeight = 'Bold'; $tit.FontSize = 15; $tit.Foreground = Pincel "#FF8A8E"; $tit.TextWrapping = 'Wrap'
     [void]$U.AyudaLista.Children.Add($tit)
-    foreach ($l in $err.Lineas) { $x = Linea-Terminal 'INFO' "· $l" $U.AyudaLista; $x.Foreground = Pincel "#F5F3F3" }
+    $n = 0; foreach ($l in $err.Lineas) { $n++; $x = Linea-Terminal 'INFO' $(if ($err.Resultado -eq 'sin-adb') { "$n) $l" } else { "· $l" }) $U.AyudaLista; $x.Foreground = Pincel "#F5F3F3" }
+    if ($err.Resultado -eq 'sin-adb') { [void](Linea-Terminal 'INFO' "Guía: GUIA_TECNICOS.html > 'Responde pero el puerto 5555 está cerrado'." $U.AyudaLista) }
     foreach ($bl in (Textos-AyudaConexion)) {
         $h = New-Object Windows.Controls.TextBlock; $h.Text = $bl.Titulo.ToUpper(); $h.Margin = '0,12,0,4'; $h.FontSize = 12; $h.FontWeight = 'Bold'; $h.Foreground = Pincel "#D2A75A"; $h.TextWrapping = 'Wrap'
         [void]$U.AyudaLista.Children.Add($h)
@@ -430,6 +431,7 @@ function Evento-Motor($t, $ev) {
         }
         'autorizar' { $U.EstadoConexion.Foreground = Pincel "#E2BD78"; $U.EstadoConexion.Text = "MIRÁ LA TV: aceptá 'Permitir depuración' (marcá 'Permitir siempre desde esta computadora')." }
         'error-conexion' { Mostrar-Ayuda $d }
+        'ip' { $App.Ip = $d.Ip; $U.IpBox.Text = $d.Ip }
         'medicion' {
             if ($d.Cuando -eq 'antes') {
                 $App.MedAntes = $d.Datos; Mostrar-Mediciones $d.Datos
@@ -547,8 +549,12 @@ function Llenar-Ficha {
         @("CHIP", $chip), @("FIRMWARE", $(if ($D.build_type) { $D.build_type } else { "?" })), @("WIDEVINE", $wvc),
         @("PLAY STORE", $(if ($D.play_store) { "sí" } else { "no" })), @("SD", $(if ([int]$D.volumenes_externos) { "solo lectura" } else { "no hay" })),
         @("BASURA", $(if ($basura.Count) { "$($basura[0]) app$(if ($basura[0] -ne 1) {'s'})" } else { "calculando..." })))
+    # Apps del cliente: nunca se tocan (ni desinstalar, ni deshabilitar, ni ocultar)
+    $cli = @($D.apps_cliente | Where-Object { $_ } | ForEach-Object { $_.paquete })
+    if ($null -ne $D.apps_cliente) { $filas += , @("CLIENTE", $(if ($cli.Count) { "$($cli.Count) app$(if ($cli.Count -ne 1) {'s'}) · no se tocan" } else { "ninguna detectada" }), ($cli -join "`n")) }
     foreach ($f in $filas) {
         $tb = New-Object Windows.Controls.TextBlock; $tb.Style = $Recursos["TerminalTexto"]; $tb.LineHeight = 22; $tb.TextWrapping = 'NoWrap'; $tb.TextTrimming = 'CharacterEllipsis'
+        if ($f.Count -gt 2 -and $f[2]) { $tb.ToolTip = "Apps del cliente (no se tocan):`n$($f[2])" }
         $tb.Text = ($f[0] + " ").PadRight(12, '.') + " " + $f[1]
         [void]$U.Ficha.Children.Add($tb)
     }

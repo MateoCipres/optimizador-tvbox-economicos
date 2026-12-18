@@ -1,0 +1,16 @@
+# Apps de USUARIO basura conocidas: las ÚNICAS que optimizar.ps1 puede proponer quitar (siempre con backup del APK
+# y preguntando antes). Formato: paquete|qué es
+#
+# Además, para quitar una app de esta lista tiene que pasar TODO esto (lib\proteccion.ps1):
+#   - NO coincide con listas\proteger.txt (paquete exacto o palabra clave: ante coincidencia, protegida),
+#   - NO la instaló el cliente (Play Store, Downloader, APK/adb, o instalada después de la primera configuración),
+#   - es app de usuario (las de sistema nunca se desinstalan).
+# Cualquier app de usuario que NO esté acá queda intacta, sin preguntar.
+#
+# Ojo: com.master.tv.market y com.android.mgstv contienen "tv" (palabra clave protegida en proteger.txt),
+# así que hoy quedan protegidas y no se quitan. Están acá para que conste que son basura conocida.
+#
+# Visto en GameBox Q9 Max (Amlogic S905W p212), 2026-12-16:
+com.master.xmessage|App de mensajes/publicidad instalada sola por el malware de sistema (com.master.accessibility)
+com.master.tv.market|Tienda china que instala apps sola (se reinstala desde /system/preinstall)
+com.android.mgstv|IPTV "Brasil IPTV" disfrazada con nombre de sistema

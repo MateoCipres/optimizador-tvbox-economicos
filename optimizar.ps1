@@ -18,6 +18,9 @@
 #   - NUNCA escribe en la micro SD / almacenamiento externo ni en /system.
 #   - NUNCA toca juegos/emuladores (listas\juegos_keywords.txt), el launcher original, lo protegido
 #     (listas\proteger.txt) ni paquetes desconocidos.
+#   - PRIORIDAD MÁXIMA: las apps que instaló el CLIENTE no se tocan nunca (ni desinstalar, ni deshabilitar, ni ocultar).
+#     Solo se puede quitar una app de usuario si está en listas\bloat_conocido.txt, NO coincide con listas\proteger.txt
+#     y NO es del cliente (lib\proteccion.ps1). Cualquier otra app de usuario queda intacta, sin preguntar.
 #   - Root y /data/local.prop solo con un perfil que coincida con el box. En modo seguro, nunca.
 #   - Genera salida\<modelo>_<fecha>\ con informe, backup, restaurar.bat, log y estado.json (resultado de cada
 #     paso: OK, FALLÓ, SALTEADO o PENDIENTE). Si el mismo box tiene una corrida con pasos fallidos o sin terminar,
@@ -70,6 +73,7 @@ if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
 # ---------------------------------------------------------------- herramientas y marca
 . (Join-Path $Raiz "lib\comun.ps1")
 . (Join-Path $Raiz "lib\estado.ps1")
+. (Join-Path $Raiz "lib\proteccion.ps1")
 $Adb = Buscar-Adb
 $ApkSmartTube = Join-Path $Raiz "herramientas\apks\smarttube.apk"
 $ApkFLauncher = Join-Path $Raiz "herramientas\apks\flauncher-0.18.0.apk"
@@ -146,6 +150,16 @@ function Conectar {
     Mal $t.Titulo
     $n = 0; foreach ($l in $t.Lineas) { $n++; Info "$n) $l" }
     UI-Evento 'error-conexion' ([pscustomobject]@{ Resultado = $r; Titulo = $t.Titulo; Lineas = $t.Lineas })
+    # Puerto 5555 cerrado: si hay un box conectado por USB (cable A-A al puerto OTG), ofrecer "adb tcpip 5555" automáticamente.
+    if ($r -eq 'sin-adb') {
+        $ipUsb = Ofrecer-TcpipPorUsb $Adb $Puerto
+        if ($ipUsb) {
+            if ($ipUsb -ne '?' -and $ipUsb -ne $Ip) { Info "Uso la IP que informa el box: $ipUsb (escribiste $Ip)."; $script:Ip = $ipUsb; $script:Dev = "${ipUsb}:$Puerto"; UI-Evento 'ip' ([pscustomobject]@{ Ip = $ipUsb }) }
+            Titulo "Conectando con el box ($script:Dev)"
+            if ((Probar-Conexion $Adb $script:Ip $Puerto 120) -eq 'ok') { Ok "Conectado."; return $true }
+            Mal "Sigue sin conectar por red. Probá las otras soluciones de arriba."
+        }
+    }
     # Android 11+: "Depuración inalámbrica" con código de vinculación (solo en la consola)
     if ($r -eq 'sin-adb' -and -not $App -and (Preguntar "¿El box muestra 'Depuración inalámbrica' con un CÓDIGO de vinculación?")) {
         $pp = (Read-Host "  Escribí IP:PUERTO que aparece junto al código (ej. 192.168.1.50:37123)").Trim()
@@ -321,16 +335,20 @@ $Elegidos = $null
 function Elegido([string]$m) { ($null -eq $script:Elegidos) -or ($script:Elegidos -contains $m) }
 
 # ---------------------------------------------------------------- protección
-$prot = Get-Content -Encoding UTF8 (Join-Path $Raiz "listas\proteger.txt") | Where-Object { $_ -and -not $_.StartsWith('#') }
-$kwProt = @($prot | Where-Object { $_.StartsWith('kw:') } | ForEach-Object { $_.Substring(3).ToLower() })
-$pkProt = @($prot | Where-Object { $_.StartsWith('pkg:') } | ForEach-Object { $_.Substring(4) })
+$ProtLista = Leer-Proteccion $Raiz
+$pkProt = @()
 $kwJuegos = @(Get-Content -Encoding UTF8 (Join-Path $Raiz "listas\juegos_keywords.txt") | Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object { $_.Trim().ToLower() })
 if ($Perfil -and $Perfil.proteger) { $pkProt += @($Perfil.proteger) }
 $launcherPkg = ($diag.Launcher -split '/')[0]
+# Apps del cliente: se leen del box en este momento (también en un reintento). NUNCA se tocan.
+$AppsCliente = @(Detectar-AppsCliente (Leer-InfoPaquetes $Adb $Dev) $Raiz)
+function EsDelCliente([string]$p) { @($AppsCliente | Where-Object { $_.paquete -eq $p }).Count -gt 0 }
 function Protegido([string]$p) {
     $l = $p.ToLower()
     if ($pkProt -contains $p -or $p -eq $launcherPkg) { return $true }
-    foreach ($k in ($kwProt + $kwJuegos)) { if ($l.Contains($k)) { return $true } }
+    if (Coincide-Proteger $p $ProtLista) { return $true }
+    if (EsDelCliente $p) { return $true }
+    foreach ($k in $kwJuegos) { if ($l.Contains($k)) { return $true } }
     return $false
 }
 function EsAppDeUsuario([string]$p) {
@@ -344,13 +362,16 @@ $tieneRoot = [bool]$diag.Root -and -not $Seguro
 $sqlite = $tieneRoot -and ((Sh "ls /system/xbin/sqlite3 /system/bin/sqlite3 2>/dev/null") -ne "")
 $ajustes = if ($Perfil -and $Perfil.ajustes) { $Perfil.ajustes } else { [pscustomobject]@{ animaciones = 0.5; hora_automatica = $true; zona_horaria = $Marca.zona_horaria } }
 $aDesinstalar = @()
-$fuente = if ($Reintento) { @($ctx.desinstalar | Where-Object { $_ -and $aReintentar -contains "desinstalar:$($_.paquete)" }) }
-          elseif ($Perfil) { @($Perfil.desinstalar_apps_usuario) } else {
-    @(Get-Content -Encoding UTF8 (Join-Path $Raiz "listas\malware_conocido.txt") | Where-Object { $_ -and -not $_.StartsWith('#') } |
-      ForEach-Object { $c = $_.Split('|'); if ($c[0] -eq 'pkg' -and [int]$c[3] -eq 1) { [pscustomobject]@{ paquete = $c[1]; que_es = $c[2] } } })
+# Candidatas: SOLO las de listas\bloat_conocido.txt (un perfil puede describirlas mejor, pero no agregar otras).
+$Bloat = @(Leer-BloatConocido $Raiz)
+$fuente = if ($Reintento) { @($ctx.desinstalar | Where-Object { $_ -and $aReintentar -contains "desinstalar:$($_.paquete)" }) } else {
+    @($Bloat | ForEach-Object { $b = $_; $pp = @(if ($Perfil) { $Perfil.desinstalar_apps_usuario | Where-Object { $_.paquete -eq $b.paquete } }); if ($pp.Count) { $pp[0] } else { $b } })
 }
 foreach ($x in $fuente) {
     if (-not ($todos -contains $x.paquete)) { if ($Reintento) { Ok "Ya no está instalada: $($x.paquete)"; Marcar "desinstalar:$($x.paquete)" 'OK' "ya no estaba instalada" }; continue }
+    $motivo = Motivo-NoQuitar $x.paquete $Bloat $ProtLista $AppsCliente
+    if ($motivo -eq 'app del cliente') { Info "App del cliente, no se toca: $($x.paquete)"; Marcar "desinstalar:$($x.paquete)" 'SALTEADO' "app del cliente: no se toca"; continue }
+    if ($motivo) { Info "No se toca ($motivo): $($x.paquete)"; Marcar "desinstalar:$($x.paquete)" 'SALTEADO' $motivo; continue }
     if (Protegido $x.paquete) { Info "Protegido, no se toca: $($x.paquete)"; Marcar "desinstalar:$($x.paquete)" 'SALTEADO' "protegida"; continue }
     if (-not (EsAppDeUsuario $x.paquete)) { Info "Es de sistema, no se desinstala: $($x.paquete)"; Marcar "desinstalar:$($x.paquete)" 'SALTEADO' "es de sistema"; continue }
     $aDesinstalar += $x
@@ -358,7 +379,7 @@ foreach ($x in $fuente) {
 $smartOk = (Test-Path $ApkSmartTube) -and -not ($todos -contains 'org.smarttube.stable')
 $flOk = Test-Path $ApkFLauncher
 $flCfg = if ($Perfil -and $Perfil.instalar) { $Perfil.instalar.flauncher } else { $null }
-$ocultar = @(if ($Perfil -and $sqlite) { $Perfil.ocultar_en_flauncher | Where-Object { $todos -contains $_.paquete } })
+$ocultar = @(if ($Perfil -and $sqlite) { $Perfil.ocultar_en_flauncher | Where-Object { $todos -contains $_.paquete -and -not (EsDelCliente $_.paquete) -and -not (Coincide-Proteger $_.paquete $ProtLista) } })
 $localProp = $tieneRoot -and $Perfil.sin_animacion_arranque.aplicar
 $debuggable = Sh "getprop ro.debuggable"
 if ($localProp -and $debuggable -ne "1") {
@@ -370,6 +391,7 @@ if (-not $Reintento) {
     Titulo "Paso 3: plan propuesto"
     Info "1. Ajustes: animaciones a $($ajustes.animaciones)x, hora automática, zona $($ajustes.zona_horaria)."
     if ($aDesinstalar.Count) { Info "2. Desinstalar apps basura de usuario (con backup del APK):"; $aDesinstalar | ForEach-Object { Info "     - $($_.paquete): $($_.que_es)" } } else { Info "2. No hay apps basura de usuario conocidas para quitar." }
+    if ($AppsCliente.Count) { Info "   Apps del cliente (no se tocan): $(($AppsCliente | ForEach-Object { $_.paquete }) -join ', ')" }
     Info "3. Instalar SmartTube (YouTube sin publicidad): $(if ($smartOk) {'opcional'} elseif ($todos -contains 'org.smarttube.stable') {'ya está instalado'} else {'no disponible (falta el APK en herramientas)'})"
     Info "4. Instalar FLauncher (launcher alternativo con fondo propio): $(if ($flOk) {'opcional'} else {'no disponible'})"
     if ($ocultar.Count) { Info "     y ocultar en FLauncher: $(($ocultar | ForEach-Object { $_.paquete }) -join ', ')" }
@@ -384,7 +406,7 @@ if (-not $Reintento) {
             [pscustomobject]@{ Id = 'flauncher'; Nombre = 'FLauncher + fondo'; Desc = $(if ($flOk) { "sin la animación que recalienta" } else { "falta el APK (descargas.bat)" }); Tag = 'OPCIONAL'; Marcado = $false; Disponible = $flOk; Motivo = '' }
             [pscustomobject]@{ Id = 'arranque'; Nombre = 'Arranque sin video'; Desc = $(if ($localProp) { "necesita root, reversible" } elseif ($tieneRoot) { "no aplica en este box" } else { "necesita root y perfil del box" }); Tag = 'ROOT'; Marcado = $localProp; Disponible = $localProp; Motivo = '' }
         )
-        $resp = UI-EsperarRespuesta 'plan' ([pscustomobject]@{ Informe = $Informe; Carpeta = $Out; Perfil = $(if ($Perfil) { $Perfil.nombre } else { "" }); Seguro = $Seguro; Modulos = $mods; Box = $IdBox; Ip = $Ip })
+        $resp = UI-EsperarRespuesta 'plan' ([pscustomobject]@{ Informe = $Informe; Carpeta = $Out; Perfil = $(if ($Perfil) { $Perfil.nombre } else { "" }); Seguro = $Seguro; Modulos = $mods; Box = $IdBox; Ip = $Ip; AppsCliente = @($AppsCliente | ForEach-Object { $_.paquete }) })
         $Elegidos = @($resp | Where-Object { $_ })
         if (-not $Elegidos.Count) { Ok "No se cambió nada."; Salir 0 }
         Info "Módulos elegidos: $($Elegidos -join ', ')"
@@ -488,7 +510,7 @@ if ($aDesinstalar.Count -and (Elegido 'desinstalar')) {
     if (Preguntar "¿Desinstalar estas $($aDesinstalar.Count) apps? (antes se guarda una copia de cada una)") {
         foreach ($x in $aDesinstalar) {
             $id = "desinstalar:$($x.paquete)"
-            if (-not (EsAppDeUsuario $x.paquete) -or (Protegido $x.paquete)) { Aviso "Salteo $($x.paquete) (no es app de usuario o está protegida)."; Marcar $id 'SALTEADO' "no es app de usuario o está protegida"; continue }
+            if (-not (EsAppDeUsuario $x.paquete) -or (Protegido $x.paquete) -or (Motivo-NoQuitar $x.paquete $Bloat $ProtLista $AppsCliente)) { Aviso "Salteo $($x.paquete) (no es app de usuario o está protegida)."; Marcar $id 'SALTEADO' "no es app de usuario o está protegida"; continue }
             $apk = ((Sh "pm path $($x.paquete)") -split "`n" | Select-Object -First 1) -replace '^package:',''
             $dst = Join-Path $Bk "apks\$($x.paquete).apk"
             $pr = (& $Adb -s $Dev pull $apk $dst 2>&1 | Out-String).Trim()
