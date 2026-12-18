@@ -3,9 +3,13 @@
 # "pkg:" = paquete exacto.
 # Además se protegen siempre: el launcher original del box, todo lo que coincida con
 # listas/juegos_keywords.txt y todas las apps de sistema (el script nunca desinstala apps de sistema).
-# REGLA DE ORO: una app de usuario solo se quita si está en bloat_conocido.txt Y no coincide con esta lista
-# Y no la instaló el cliente (ver lib\proteccion.ps1). Todo lo demás NO se toca.
-# Ante CUALQUIER coincidencia (paquete exacto o palabra clave en el nombre): protegida.
+# ORDEN DE PRIORIDAD (lib\proteccion.ps1):
+#   1. "pkg:" exacto de esta lista -> nunca se toca.
+#   2. App instalada por el cliente -> nunca se toca.
+#   3. Paquete exacto de bloat_conocido.txt -> se puede quitar (con backup y confirmación).
+#      El nombre exacto de bloat_conocido.txt GANA sobre las palabras clave "kw:" de esta lista.
+#   4. Coincide con un "kw:" de esta lista -> protegida.
+#   5. Cualquier otra app de usuario -> no se toca.
 kw:launcher
 kw:inputmethod
 kw:keyboard
@@ -66,12 +70,25 @@ pkg:com.amazon.amazonvideo.livingroom
 pkg:com.amazon.avod.thirdpartyclient
 # Flow
 kw:flow
-# YouTube
+# YouTube (también por nombre exacto: "tv" y "play" ya no son palabras clave)
 kw:youtube
+pkg:com.google.android.youtube
+pkg:com.google.android.youtube.tv
+pkg:com.google.android.youtube.tvkids
+pkg:com.google.android.youtube.tvmusic
+# Play Store y apps de Google con "tv" o "play" en el nombre
+pkg:com.android.vending
+pkg:com.google.android.play.games
+pkg:com.google.android.videos
+pkg:com.google.android.tvlauncher
+pkg:com.google.android.leanbacklauncher
+pkg:com.google.android.apps.tv.launcherx
+# Otras apps de TV conocidas
+pkg:tv.pluto.android
+pkg:tv.twitch.android.app
 # Palabras clave generales: apps de video, IPTV y mods
+# ("tv" y "play" se sacaron: eran demasiado comunes; las apps legítimas con esas palabras van por nombre exacto)
 kw:mod
 kw:player
 kw:stream
 kw:iptv
-kw:tv
-kw:play

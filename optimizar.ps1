@@ -346,7 +346,9 @@ function EsDelCliente([string]$p) { @($AppsCliente | Where-Object { $_.paquete -
 function Protegido([string]$p) {
     $l = $p.ToLower()
     if ($pkProt -contains $p -or $p -eq $launcherPkg) { return $true }
-    if (Coincide-Proteger $p $ProtLista) { return $true }
+    if (Protegido-PorNombre $p $ProtLista) { return $true }
+    # Palabras clave de proteger.txt: no aplican a un paquete EXACTO de bloat_conocido.txt (el nombre exacto gana).
+    if (-not (Es-BloatExacto $p $Bloat) -and (Coincide-PalabraProteger $p $ProtLista)) { return $true }
     if (EsDelCliente $p) { return $true }
     foreach ($k in $kwJuegos) { if ($l.Contains($k)) { return $true } }
     return $false

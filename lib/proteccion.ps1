@@ -1,11 +1,14 @@
 ﻿# REGLA DE MÁXIMA PRIORIDAD: las apps que instaló el CLIENTE no se tocan nunca (ni desinstalar, ni deshabilitar, ni ocultar).
 # (se carga con: . lib\proteccion.ps1; la usan optimizar.ps1 y lib\diagnostico.ps1)
 #
-# Una app de usuario solo se puede quitar si se cumple TODO esto (Puede-QuitarseApp):
-#   1. está en listas\bloat_conocido.txt,
-#   2. NO coincide con listas\proteger.txt (paquete exacto o palabra clave en el nombre),
-#   3. NO es una app del cliente (Detectar-AppsCliente).
-# Cualquier otra app de usuario queda intacta, sin preguntar.
+# Orden de prioridad para decidir si una app de usuario se puede quitar (Motivo-NoQuitar):
+#   1. Paquete EXACTO en listas\proteger.txt (pkg:)  -> nunca se toca.
+#   2. App del cliente (Detectar-AppsCliente)          -> nunca se toca.
+#   3. Paquete EXACTO en listas\bloat_conocido.txt    -> se puede quitar (con backup y confirmación).
+#      El nombre exacto de bloat_conocido GANA sobre las palabras clave (kw:) de proteger.txt.
+#   4. Coincide con una palabra clave (kw:) de proteger.txt -> protegida (solo apps que no están por nombre
+#      en ninguna de las dos listas).
+#   5. Cualquier otra app de usuario -> no se toca, sin preguntar.
 #
 # App del cliente = app de usuario (no de sistema) que:
 #   - instaló Play Store (com.android.vending), Downloader (com.esaba.downloader) o el instalador de paquetes (APK), o
@@ -38,14 +41,21 @@ function Leer-Proteccion([string]$Kit) {
     }
 }
 
-# ¿Coincide con proteger.txt? Paquete exacto, o palabra clave en el paquete (o en el nombre visible, si se conoce).
-function Coincide-Proteger([string]$Paquete, $Prot, [string]$Nombre = "") {
+# Paquete EXACTO en proteger.txt (pkg:).
+function Protegido-PorNombre([string]$Paquete, $Prot) { [bool]($Prot -and $Prot.Pkg -contains $Paquete) }
+# Palabra clave de proteger.txt (kw:) en el paquete (o en el nombre visible, si se conoce).
+function Coincide-PalabraProteger([string]$Paquete, $Prot, [string]$Nombre = "") {
     if (-not $Prot) { return $false }
-    if ($Prot.Pkg -contains $Paquete) { return $true }
     $t = "$Paquete $Nombre".ToLower()
     foreach ($k in $Prot.Kw) { if ($t.Contains($k)) { return $true } }
     return $false
 }
+# ¿Coincide con proteger.txt? (paquete exacto o palabra clave). Para ocultar en FLauncher y otros usos generales.
+function Coincide-Proteger([string]$Paquete, $Prot, [string]$Nombre = "") {
+    (Protegido-PorNombre $Paquete $Prot) -or (Coincide-PalabraProteger $Paquete $Prot $Nombre)
+}
+# Paquete EXACTO en bloat_conocido.txt.
+function Es-BloatExacto([string]$Paquete, $Bloat) { @($Bloat | Where-Object { $_.paquete -eq $Paquete }).Count -gt 0 }
 
 # listas\bloat_conocido.txt (paquete|qué es) -> lista de {paquete, que_es}
 function Leer-BloatConocido([string]$Kit) {
@@ -140,11 +150,12 @@ function Detectar-AppsCliente($Info, [string]$Kit) {
     $res
 }
 
-# ¿Se puede quitar esta app de usuario? Solo si está en bloat_conocido.txt, NO coincide con proteger.txt y NO es del cliente.
+# ¿Se puede quitar esta app de usuario? Aplica el orden de prioridad de arriba.
 # Devuelve "" si se puede, o el motivo por el que NO se toca.
 function Motivo-NoQuitar([string]$Paquete, $Bloat, $Prot, $AppsCliente) {
+    if (Protegido-PorNombre $Paquete $Prot) { return "protegida por nombre exacto en listas\proteger.txt" }
     if (@($AppsCliente | Where-Object { $_.paquete -eq $Paquete }).Count) { return "app del cliente" }
-    if (-not @($Bloat | Where-Object { $_.paquete -eq $Paquete }).Count) { return "no está en listas\bloat_conocido.txt" }
-    if (Coincide-Proteger $Paquete $Prot) { return "coincide con listas\proteger.txt" }
-    return ""
+    if (Es-BloatExacto $Paquete $Bloat) { return "" }
+    if (Coincide-PalabraProteger $Paquete $Prot) { return "coincide con una palabra clave de listas\proteger.txt" }
+    return "no está en listas\bloat_conocido.txt"
 }
