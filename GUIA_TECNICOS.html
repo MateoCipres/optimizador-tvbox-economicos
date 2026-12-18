@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Guía para técnicos - Optimizador de TV Box - Optimizador de TV Box</title>
+<title>Guía para técnicos - optiTECH TV Box by Troya Tech</title>
 
 <style>
 :root{--azul:#2E5BBA;--fondo:#F6F6F4;--tinta:#12162b;--gris:#5b6072;--ok:#17803d;--mal:#b3261e;--aviso:#9a6200}
 *{box-sizing:border-box}
 body{margin:0;background:var(--fondo);color:var(--tinta);font:17px/1.6 "Segoe UI",system-ui,Arial,sans-serif}
 header{background:var(--azul);color:#fff;padding:34px 20px 28px;text-align:center}
-header .marca{font-family:Georgia,serif;font-weight:800;letter-spacing:.18em;font-size:30px;margin:0}
+header .marca{font-family:Georgia,serif;font-weight:800;letter-spacing:.02em;font-size:30px;margin:0}
 header p{margin:6px 0 0;opacity:.9}
 nav{background:#fff;border-bottom:1px solid #dcdce4;position:sticky;top:0;z-index:2;overflow-x:auto;white-space:nowrap;padding:0 12px}
 nav a{display:inline-block;padding:12px 10px;color:var(--azul);text-decoration:none;font-weight:600;font-size:15px}
@@ -34,8 +34,8 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 </style>
 </head>
 <body>
-<header><p class="marca">Optimizador de TV Box</p><p>Guía para técnicos · Optimizador de TV Box</p></header>
-<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#usar">Usar el programa</a><a href="#errores">Errores</a><a href="#herramientas">Herramientas</a><a href="#temperatura">Temperatura</a><a href="#teclado">Teclado y juegos</a><a href="#cliente">Entregar al cliente</a><a href="#terminar">Al terminar</a><a href="#manual">Modo manual</a><a href="#faq">Preguntas</a></nav>
+<header><p class="marca">optiTECH TV Box</p><p>Guía para técnicos · by Troya Tech</p></header>
+<nav><a href="#rapido">Resumen</a><a href="#antes">Antes de empezar</a><a href="#depuracion">Activar depuración</a><a href="#ip">Encontrar la IP</a><a href="#app">La app</a><a href="#usar">Consola</a><a href="#errores">Errores</a><a href="#herramientas">Herramientas</a><a href="#temperatura">Temperatura</a><a href="#teclado">Teclado y juegos</a><a href="#cliente">Entregar al cliente</a><a href="#terminar">Al terminar</a><a href="#manual">Modo manual</a><a href="#faq">Preguntas</a></nav>
 <main>
 
 <h2 id="rapido">Resumen en 30 segundos</h2>
@@ -43,9 +43,9 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <ol>
 <li>Conectá la PC y el box al <b>mismo router</b>.</li>
 <li>En el box: activá la <b>depuración</b> y anotá la <b>IP</b> (abajo te explicamos cómo).</li>
-<li>En la PC, abrí el pendrive, hacé doble clic en <b>INICIAR.bat</b> y elegí <b>1</b>. (Sin script: opción <b>5</b>, <a href="#manual">modo manual</a>. Si algo falló en una corrida anterior: opción <b>6</b>, <a href="#reintentar">reintentar</a>.)</li>
-<li>Escribí la IP. Mirá la TV y aceptá <b>"Permitir depuración"</b>.</li>
-<li>Leé el diagnóstico y contestá <b>S</b> o <b>N</b> a cada pregunta.</li>
+<li>En la PC, abrí el pendrive y hacé doble clic en <b>optiTECH TV Box.bat</b>: se abre la app con botones (<a href="#app">ver abajo</a>). La versión de consola sigue estando: <b>INICIAR.bat</b>, opción <b>1</b> (sin script: opción <b>5</b>, <a href="#manual">modo manual</a>; si algo falló en una corrida anterior: opción <b>6</b>, <a href="#reintentar">reintentar</a>).</li>
+<li>Escribí la IP, mirá la TV y aceptá <b>"Permitir depuración"</b>.</li>
+<li>Leé el diagnóstico, elegí los módulos y confirmá cada cambio (<b>SÍ</b>/<b>NO</b> en la app, <b>S</b>/<b>N</b> en la consola).</li>
 <li>Medí la <b>temperatura</b> antes y después (<a href="#temperatura">ver abajo</a>).</li>
 <li>Al final entregá el <b>informe del cliente</b> (archivo <code>informe_cliente.html</code>) y <b>desactivá la depuración</b> (<a href="#terminar">por qué</a>).</li>
 </ol>
@@ -60,7 +60,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 <h2 id="antes">Antes de empezar</h2>
 <div class="card">
 <ul>
-<li><b>Pedile al cliente que pruebe 1 o 2 juegos delante tuyo</b> antes de tocar nada. Así sabés que andaban.</li>
+<li><b>Pedile al cliente que pruebe 1 o 2 juegos delante tuyo</b> antes de tocar nada, así sabés que andaban antes del service.</li>
 <li>Si tiene partidas importantes, ofrecé copiar la tarjeta de memoria aparte, con un lector de tarjetas en la PC. El programa no lo hace.</li>
 <li>Box enchufado a la TV, con el control a mano. Si es por Wi-Fi, que tenga buena señal.</li>
 <li>No desenchufes el box mientras el programa trabaja.</li>
@@ -108,7 +108,20 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 </table>
 <p>Es algo como <code>192.168.1.50</code> o <code>10.0.0.34</code>. La PC tiene que tener una IP que empiece igual (los 3 primeros números).</p>
 
-<h2 id="usar">Usar el programa</h2>
+<h2 id="app">La app: optiTECH TV Box.bat</h2>
+<div class="card">
+<p>Es la forma recomendada. Hace exactamente lo mismo que la consola, con las mismas reglas de seguridad (confirma antes de cada cambio, nunca toca la tarjeta SD ni /system y nunca pide contraseñas), pero con pantallas y botones. No instala nada: corre desde el pendrive en cualquier Windows 10 u 11.</p>
+<ol>
+<li><b>Conectar:</b> escribí la IP (o tocá <b>BUSCAR EN LA RED</b>) y <b>CONECTAR</b>. Si no conecta, la misma pantalla explica qué activar en el box.</li>
+<li><b>Diagnóstico y plan:</b> temperatura, CPU, Android y RAM reales, amenazas de fábrica y ficha técnica. Tildá los módulos que querés y tocá <b>EJECUTAR</b>.</li>
+<li><b>Optimizando:</b> cada módulo muestra su estado y abajo está el registro en vivo. Antes de cada cambio aparece una ventana para confirmar. Si el box pide root, aparece <b>MIRÁ LA TV</b> para aceptar el cartel de Superuser.</li>
+<li><b>Resultado:</b> valores medidos de antes y después, módulos que salieron bien o fallaron (con <b>REINTENTAR</b>), informe del cliente, carpeta del service, restaurar y <b>DESACTIVAR DEPURACIÓN</b>.</li>
+<li><b>Herramientas:</b> ver y manejar la pantalla, control remoto, captura, estado del box, instalar APKs, sesión de Google asistida, reintentar lo que falló y desactivar depuración.</li>
+</ol>
+<p>Si la app no abre, usá <b>INICIAR.bat</b> (hace lo mismo en consola) y mirá <code>salida\optitech_error.txt</code>.</p>
+</div>
+
+<h2 id="usar">Usar el programa en consola (INICIAR.bat)</h2>
 <div class="card">
 <div class="paso"><div class="num">1</div><div>Doble clic en <b>INICIAR.bat</b> y elegí <b>1</b> (o <b>2</b> para solo diagnosticar, sin cambiar nada). Si Windows dice "Windows protegió su PC", tocá <b>Más información → Ejecutar de todas formas</b>.</div></div>
 <div class="paso"><div class="num">2</div><div>Escribí la IP y <kbd>Enter</kbd> (si no la sabés, apretá <kbd>Enter</kbd> vacío y el programa busca los boxes en la red). <b>Mirá la TV</b>: aceptá "¿Permitir depuración USB?" marcando "Permitir siempre".</div></div>
@@ -142,7 +155,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 
 <div class="card aviso">
 <h3>Box desconocido = MODO SEGURO</h3>
-<p>Si el box no está en la lista de perfiles, el programa solo hace lo básico y seguro: diagnóstico, ajustes, quitar apps basura conocidas, SmartTube y FLauncher (opcional). No usa root ni cambios avanzados.</p>
+<p>Si el box no está en la lista de perfiles, el programa solo hace lo básico y seguro: diagnóstico, ajustes, quitar apps basura conocidas, SmartTube y FLauncher (opcional), sin usar root ni cambios avanzados.</p>
 <p>Además genera <b>para_crear_perfil.zip</b> dentro de la carpeta <code>salida</code>. <b>Mandá ese archivo</b> a quien mantiene el proyecto (ver CONTRIBUIR.md) para que se agregue el perfil de ese box.</p>
 </div>
 
@@ -288,14 +301,14 @@ Con el menú quieto, ninguna app debería usar más de unos pocos %. Si FLaunche
 </div>
 
 <h2 id="faq">Preguntas frecuentes</h2>
-<details><summary>¿Puede borrar los juegos del cliente?</summary><p>No. No escribe en la tarjeta de memoria y protege todo lo que parezca juego, emulador o el menú de juegos. Los emuladores crean sus archivos de configuración la primera vez que se abren: es normal.</p></details>
+<details><summary>¿Puede borrar los juegos del cliente?</summary><p>No: no escribe en la tarjeta de memoria y protege todo lo que parezca juego, emulador o el menú de juegos. Los emuladores crean sus archivos de configuración la primera vez que se abren: es normal.</p></details>
 <details><summary>¿Por qué la caja dice Android 12 y el informe dice 7?</summary><p>Muchos boxes baratos <b>mienten</b> en la versión y la memoria. El diagnóstico mide lo real. Sirve para explicarle al cliente por qué algunas apps nuevas no andan.</p></details>
 <details><summary>¿Por qué no saca el malware?</summary><p>Cuando viene <b>dentro del sistema</b>, sacarlo sin flashear puede romper el control, el launcher o los juegos. Lo seguro es avisar, usar una cuenta secundaria y bloquear sus servidores en el router.</p></details>
 <details><summary>Netflix no anda o se ve mal</summary><p>Los boxes no certificados tienen Widevine L3: Netflix anda como máximo en calidad SD, y a veces pide actualizar o dice "no compatible". No es algo que el programa pueda arreglar.</p></details>
 <details><summary>¿Cómo deshago todo?</summary><p>En la carpeta <code>salida</code> de ese box está <b>restaurar.bat</b>: doble clic, IP, y responde las preguntas.</p></details>
-<details><summary>¿Necesito internet?</summary><p>No. Todo lo necesario está en el pendrive.</p></details>
+<details><summary>¿Necesito internet?</summary><p>No, todo lo necesario ya está en el pendrive.</p></details>
 <details><summary>¿Qué es FLauncher? ¿Y SmartTube?</summary><p><b>FLauncher</b> es un menú de inicio liviano y de código abierto que permite poner un fondo propio. El original queda instalado y se puede volver. <b>SmartTube</b> es YouTube para TV sin publicidad, de código abierto.</p></details>
 </main>
-<footer><b>Optimizador de TV Box</b> · optimizador-tvbox-economicos · Licencia MIT</footer>
+<footer><b>optiTECH TV Box</b> · by Troya Tech · optimizador-tvbox-economicos · Licencia MIT</footer>
 </body>
 </html>

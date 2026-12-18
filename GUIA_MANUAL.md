@@ -1,8 +1,10 @@
 # Guía manual para optimizar TV Box Android
 
+*optiTECH TV Box · by Troya Tech*
+
 **Modo manual (sin script): todo a mano con ADB.**
 
-Esta guía hace a mano lo mismo que INICIAR.bat (opción 1), con los
+Esta guía hace a mano lo mismo que optiTECH TV Box (la app, o INICIAR.bat opción 1), con los
 mismos comandos que usa optimizar.ps1.
 Usala si el kit falla, si el box es distinto o si querés entender
 cada paso. Andá en orden y no te saltees el BACKUP.

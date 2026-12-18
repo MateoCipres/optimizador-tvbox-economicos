@@ -1,7 +1,7 @@
 @echo off
-rem Doble clic aca. Menu principal del optimizador de TV Box (no instala nada en la PC).
+rem optiTECH TV Box by Troya Tech - version de consola. La app de ventanas es "optiTECH TV Box.bat" (no instala nada en la PC).
 chcp 65001 >nul
-title Optimizador de TV Box
+title optiTECH TV Box by Troya Tech (consola)
 if not exist "%~dp0herramientas\platform-tools\adb.exe" (
   echo.
   echo  Falta la herramienta adb. Con internet, ejecuta descargas.bat una vez y despues volve a abrir INICIAR.bat.
@@ -12,7 +12,7 @@ if not exist "%~dp0herramientas\platform-tools\adb.exe" (
 :menu
 cls
 echo ================================================================
-echo   OPTIMIZADOR DE TV BOX
+echo   optiTECH TV Box  -  by Troya Tech   (version de consola)
 echo ================================================================
 echo.
 echo   ANTES DE EMPEZAR:
@@ -20,6 +20,7 @@ echo    - La PC y el TV Box conectados al MISMO WiFi / router.
 echo    - Depuracion (ADB) activada en el box.
 echo    - La IP del box anotada.
 echo   (Detalles de cada cosa en la opcion 4: guia para tecnicos.)
+echo   La app de ventanas es "optiTECH TV Box.bat" (hace lo mismo, con botones).
 echo.
 echo   1. Diagnosticar y optimizar un TV Box (paso a paso, pregunta todo)
 echo   2. Solo diagnostico (no cambia nada)

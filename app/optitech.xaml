@@ -1,0 +1,567 @@
+<!-- optiTECH TV Box by Troya Tech - ventana principal (diseño "HUD Gamer": diseno_app\1..5_*.html).
+     Los {F_...} y {LOGO} los reemplaza optitech.ps1 con las rutas de marca\ antes de cargar.
+     Tag="cut:..." = bordes cortados en diagonal (clip-path del diseño). Tag="ls:N" = espaciado entre letras. -->
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="optiTECH // TV BOX" Width="1280" Height="800" MinWidth="1100" MinHeight="720"
+        WindowStartupLocation="CenterScreen" Background="#04081A" UseLayoutRounding="True"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="ClearType">
+  <Window.Resources>
+    <FontFamily x:Key="FCinzel">{F_CINZEL}</FontFamily>
+    <FontFamily x:Key="FMont">{F_MONT}</FontFamily>
+    <FontFamily x:Key="FMontX">{F_MONTX}</FontFamily>
+    <FontFamily x:Key="FMono">Consolas, Courier New</FontFamily>
+
+    <SolidColorBrush x:Key="Texto" Color="#F5F3F3"/>
+    <SolidColorBrush x:Key="Gris" Color="#B9BFD3"/>
+    <SolidColorBrush x:Key="Oro" Color="#D2A75A"/>
+    <SolidColorBrush x:Key="OroClaro" Color="#E2BD78"/>
+    <SolidColorBrush x:Key="Bronce" Color="#B8893A"/>
+    <SolidColorBrush x:Key="Azul" Color="#1944F1"/>
+    <SolidColorBrush x:Key="Verde" Color="#3DDC84"/>
+    <SolidColorBrush x:Key="Rojo" Color="#E5484D"/>
+    <SolidColorBrush x:Key="RojoClaro" Color="#FF8A8E"/>
+    <SolidColorBrush x:Key="BordeAzul" Color="#991944F1"/>
+    <SolidColorBrush x:Key="Panel" Color="#8C0B1A4A"/>
+    <SolidColorBrush x:Key="Terminal" Color="#D902040E"/>
+
+    <!-- Botón con borde dorado (HERRAMIENTAS, GUÍA, BUSCAR EN LA RED, ← VOLVER) -->
+    <Style x:Key="BtnOro" TargetType="Button">
+      <Setter Property="Foreground" Value="#E2BD78"/>
+      <Setter Property="BorderBrush" Value="#99D2A75A"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="FontFamily" Value="{StaticResource FMont}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="Padding" Value="16,10"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#1FD2A75A"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#E2BD78"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Botón azul lleno con forma de paralelogramo (CONECTAR, EJECUTAR, VER RESULTADO, ABRIR INFORME) -->
+    <Style x:Key="BtnAzul" TargetType="Button">
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="Background" Value="#1944F1"/>
+      <Setter Property="FontFamily" Value="{StaticResource FMontX}"/>
+      <Setter Property="FontSize" Value="16"/>
+      <Setter Property="Padding" Value="18"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#3A5FFF"/></Trigger>
+              <Trigger Property="IsPressed" Value="True"><Setter TargetName="b" Property="Background" Value="#1233B8"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="#3A5FFF"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Botón con borde azul (ABRIR CARPETA, RESTAURAR, NO en las confirmaciones) -->
+    <Style x:Key="BtnLinea" TargetType="Button" BasedOn="{StaticResource BtnOro}">
+      <Setter Property="Foreground" Value="#DCE3FD"/>
+      <Setter Property="BorderBrush" Value="#CC1944F1"/>
+      <Setter Property="Padding" Value="14"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#331944F1"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="BorderBrush" Value="#DCE3FD"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="b" Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Enlace dorado (REINTENTAR LO QUE FALLÓ →, VER INFORME COMPLETO →, ← PASO 2 DE 4) -->
+    <Style x:Key="BtnLink" TargetType="Button">
+      <Setter Property="Foreground" Value="#D2A75A"/>
+      <Setter Property="FontFamily" Value="{StaticResource FMont}"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="HorizontalAlignment" Value="Left"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border Background="Transparent"><ContentPresenter/></Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="#E2BD78"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="#F5F3F3"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.45"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Casilla de 18 px, azul #1944F1 tildada (accent-color del diseño) -->
+    <Style x:Key="Chk" TargetType="CheckBox">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Foreground" Value="#F5F3F3"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="CheckBox">
+            <Border x:Name="fila" Background="#141944F1" Padding="12,10">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Border x:Name="caja" Width="18" Height="18" CornerRadius="2" Background="White" BorderBrush="#767676" BorderThickness="1" VerticalAlignment="Center">
+                  <Path x:Name="tilde" Data="M3.5,9 L7.5,13 L14.5,5" Stroke="White" StrokeThickness="2.2" Visibility="Collapsed" StrokeEndLineCap="Round" StrokeStartLineCap="Round" StrokeLineJoin="Round"/>
+                </Border>
+                <ContentPresenter Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"/>
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="fila" Property="Background" Value="#2E1944F1"/>
+                <Setter TargetName="caja" Property="Background" Value="#1944F1"/>
+                <Setter TargetName="caja" Property="BorderBrush" Value="#1944F1"/>
+                <Setter TargetName="tilde" Property="Visibility" Value="Visible"/>
+              </Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="caja" Property="BorderBrush" Value="#3A5FFF"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="caja" Property="BorderBrush" Value="#E2BD78"/></Trigger>
+              <Trigger Property="IsEnabled" Value="False"><Setter TargetName="fila" Property="Opacity" Value="0.5"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Tarjeta de Herramientas (.tile) -->
+    <Style x:Key="Tile" TargetType="Button">
+      <Setter Property="Background" Value="#8C0B1A4A"/>
+      <Setter Property="BorderBrush" Value="#991944F1"/>
+      <Setter Property="Foreground" Value="#F5F3F3"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Tag" Value="cut:tlbr:18"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="b" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="22">
+              <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Top"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="#401944F1"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="#401944F1"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Barras de desplazamiento finas (no las grises de Windows) -->
+    <Style TargetType="ScrollBar">
+      <Setter Property="Width" Value="6"/>
+      <Setter Property="MinWidth" Value="6"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Track x:Name="PART_Track" IsDirectionReversed="True">
+              <Track.Thumb>
+                <Thumb>
+                  <Thumb.Template>
+                    <ControlTemplate TargetType="Thumb"><Border Background="#801944F1" CornerRadius="3"/></ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <Style x:Key="Etiqueta" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+      <Setter Property="Foreground" Value="#D2A75A"/>
+      <Setter Property="Tag" Value="ls:2"/>
+    </Style>
+    <Style x:Key="TerminalTexto" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource FMono}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Foreground" Value="#B9BFD3"/>
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="LineHeight" Value="21"/>
+      <Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
+    </Style>
+  </Window.Resources>
+
+  <Grid x:Name="Raiz" TextElement.FontFamily="{StaticResource FMont}" TextElement.Foreground="#F5F3F3" TextElement.FontSize="14">
+    <!-- Fondo: resplandor arriba (azul; verde en Resultado) y líneas de escaneo cada 4 px -->
+    <Rectangle>
+      <Rectangle.Fill>
+        <RadialGradientBrush x:Name="Resplandor" Center="0.5,-0.1" GradientOrigin="0.5,-0.1" RadiusX="5.52" RadiusY="1.1045">
+          <GradientStop x:Name="ResplandorColor" Color="#591944F1" Offset="0"/>
+          <GradientStop x:Name="ResplandorFin" Color="#001944F1" Offset="0.6"/>
+        </RadialGradientBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+    <Rectangle IsHitTestVisible="False">
+      <Rectangle.Fill>
+        <DrawingBrush TileMode="Tile" Viewport="0,0,4,4" ViewportUnits="Absolute" Viewbox="0,0,4,4" ViewboxUnits="Absolute" AlignmentY="Bottom">
+          <DrawingBrush.Drawing>
+            <DrawingGroup>
+              <GeometryDrawing Brush="#00000000"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,4,4"/></GeometryDrawing.Geometry></GeometryDrawing>
+              <GeometryDrawing Brush="#06FFFFFF"><GeometryDrawing.Geometry><RectangleGeometry Rect="0,3,4,1"/></GeometryDrawing.Geometry></GeometryDrawing>
+            </DrawingGroup>
+          </DrawingBrush.Drawing>
+        </DrawingBrush>
+      </Rectangle.Fill>
+    </Rectangle>
+
+    <Grid Margin="32,24">
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto"/>
+        <RowDefinition Height="*"/>
+        <RowDefinition Height="Auto"/>
+      </Grid.RowDefinitions>
+
+      <!-- ======================================================== ENCABEZADO -->
+      <Border x:Name="Encabezado" Tag="cut:tlbr:16" BorderBrush="#991944F1" BorderThickness="1" Background="#990B1A4A" Padding="20,12">
+        <Grid>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <Image Source="{LOGO}" Width="52" Height="52" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <TextBlock x:Name="TituloTb" Margin="14,0,0,0" VerticalAlignment="Center" FontFamily="{StaticResource FCinzel}" FontWeight="Bold" FontSize="24" Tag="ls:4"><Run x:Name="Titulo1" Text="optiTECH "/><Run x:Name="TituloSep" Text="//" Foreground="#D2A75A"/><Run x:Name="Titulo2" Text=" TV BOX"/></TextBlock>
+          </StackPanel>
+          <!-- derecha: depende de la pantalla -->
+          <StackPanel x:Name="NavConectar" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <Button x:Name="BtnHerramientas" Style="{StaticResource BtnOro}"><TextBlock Text="HERRAMIENTAS" Tag="ls:1"/></Button>
+            <Button x:Name="BtnGuia" Style="{StaticResource BtnOro}" Margin="8,0,0,0"><TextBlock Text="GUÍA" Tag="ls:1"/></Button>
+          </StackPanel>
+          <StackPanel x:Name="NavEstado" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed">
+            <Rectangle x:Name="PuntoOnline" Width="10" Height="10" Fill="#3DDC84" VerticalAlignment="Center">
+              <Rectangle.Effect><DropShadowEffect Color="#3DDC84" BlurRadius="12" ShadowDepth="0" Opacity="1"/></Rectangle.Effect>
+            </Rectangle>
+            <TextBlock x:Name="NavEstadoTexto" Margin="10,0,0,0" FontFamily="{StaticResource FMono}" FontSize="14" Foreground="#B9BFD3" VerticalAlignment="Center"/>
+          </StackPanel>
+          <TextBlock x:Name="NavResultado" HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource FMono}" FontSize="14" Foreground="#B9BFD3" Visibility="Collapsed"/>
+          <Button x:Name="BtnVolver" Style="{StaticResource BtnOro}" HorizontalAlignment="Right" VerticalAlignment="Center" Visibility="Collapsed"><TextBlock Text="← VOLVER" Tag="ls:1"/></Button>
+        </Grid>
+      </Border>
+
+      <!-- ======================================================== PANTALLAS -->
+      <Grid Grid.Row="1" x:Name="Contenido" Margin="0,20,0,20">
+
+        <!-- ================================================ 1. CONECTAR -->
+        <Grid x:Name="P1">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="24"/><ColumnDefinition Width="380"/></Grid.ColumnDefinitions>
+          <Border Tag="cut:tlbr:24" BorderBrush="#991944F1" BorderThickness="1" Background="#8C0B1A4A" ClipToBounds="True">
+            <Grid>
+              <Rectangle x:Name="Escaneo" IsHitTestVisible="False">
+                <Rectangle.RenderTransform><TranslateTransform x:Name="EscaneoY"/></Rectangle.RenderTransform>
+                <Rectangle.Fill>
+                  <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#001944F1" Offset="0"/>
+                    <GradientStop Color="#1F1944F1" Offset="0.5"/>
+                    <GradientStop Color="#001944F1" Offset="1"/>
+                  </LinearGradientBrush>
+                </Rectangle.Fill>
+              </Rectangle>
+              <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Margin="40">
+                <Image x:Name="LogoGrande" Source="{LOGO}" Width="160" Height="160" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality">
+                  <Image.Effect><DropShadowEffect Color="#1944F1" BlurRadius="48" ShadowDepth="0" Opacity="0.8"/></Image.Effect>
+                </Image>
+                <!-- Ayuda si no conecta (en la misma ventana, en lugar del logo) -->
+                <Border x:Name="Ayuda" Visibility="Collapsed" Width="620" MaxHeight="300" BorderBrush="#E5484D" BorderThickness="1" Background="#1AE5484D" Padding="16,12" Tag="cut:tl:16">
+                  <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="AyudaLista"/>
+                  </ScrollViewer>
+                </Border>
+                <TextBlock x:Name="TituloConectar" Margin="0,22,0,0" HorizontalAlignment="Center" FontFamily="{StaticResource FCinzel}" FontWeight="Bold" FontSize="40" Text="CONECTAR TV BOX" Tag="ls:6"/>
+                <StackPanel Width="520" Margin="0,22,0,0">
+                  <TextBlock Style="{StaticResource Etiqueta}" Text="IP DEL BOX"/>
+                  <Grid Margin="0,10,0,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBox x:Name="IpBox" Height="52" Background="#02040E" BorderBrush="#1944F1" BorderThickness="1" Foreground="#F5F3F3" CaretBrush="#F5F3F3"
+                             FontFamily="{StaticResource FMono}" FontSize="20" Padding="14,0" VerticalContentAlignment="Center" SelectionBrush="#1944F1"/>
+                    <Button x:Name="BtnBuscar" Grid.Column="1" Margin="10,0,0,0" Style="{StaticResource BtnOro}" BorderBrush="#B3D2A75A" Padding="18,0"><TextBlock Text="BUSCAR EN LA RED" Tag="ls:1"/></Button>
+                  </Grid>
+                  <Button x:Name="BtnConectar" Margin="0,18,0,0" Style="{StaticResource BtnAzul}" Tag="cut:para:16"><TextBlock x:Name="BtnConectarTexto" Text="CONECTAR" Tag="ls:3"/></Button>
+                  <TextBlock x:Name="EstadoConexion" Margin="0,12,0,0" MinHeight="20" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" FontSize="13" Foreground="#B9BFD3"/>
+                </StackPanel>
+              </StackPanel>
+            </Grid>
+          </Border>
+          <Grid Grid.Column="2">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="16"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Border BorderBrush="#B8893A" BorderThickness="3,0,0,0" Background="#8C0B1A4A" Padding="20">
+              <StackPanel>
+                <TextBlock Style="{StaticResource Etiqueta}" Text="ANTES DE EMPEZAR"/>
+                <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock FontFamily="{StaticResource FMono}" FontWeight="Bold" Foreground="#1944F1" Text="01" LineHeight="20"/>
+                  <TextBlock Grid.Column="1" Margin="12,0,0,0" TextWrapping="Wrap" LineHeight="20">PC y TV box en el <Bold>mismo WiFi</Bold></TextBlock></Grid>
+                <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock FontFamily="{StaticResource FMono}" FontWeight="Bold" Foreground="#1944F1" Text="02" LineHeight="20"/>
+                  <TextBlock Grid.Column="1" Margin="12,0,0,0" TextWrapping="Wrap" LineHeight="20">En el box: Ajustes → Acerca de → 7 toques en <Bold>Número de compilación</Bold> → activar <Bold>Depuración USB</Bold></TextBlock></Grid>
+                <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock FontFamily="{StaticResource FMono}" FontWeight="Bold" Foreground="#1944F1" Text="03" LineHeight="20"/>
+                  <TextBlock Grid.Column="1" Margin="12,0,0,0" TextWrapping="Wrap" LineHeight="20">Anotar la <Bold>IP</Bold> del box (Ajustes → Red)</TextBlock></Grid>
+                <Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock FontFamily="{StaticResource FMono}" FontWeight="Bold" Foreground="#1944F1" Text="04" LineHeight="20"/>
+                  <TextBlock Grid.Column="1" Margin="12,0,0,0" TextWrapping="Wrap" LineHeight="20">Aceptar <Bold>"Permitir depuración"</Bold> en la TV</TextBlock></Grid>
+              </StackPanel>
+            </Border>
+            <Border Grid.Row="2" BorderBrush="#991944F1" BorderThickness="1" Background="#D902040E" Padding="18,16">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" FontFamily="{StaticResource FMono}" FontSize="12" FontWeight="Bold" Foreground="#D2A75A" Text="ÚLTIMAS CORRIDAS" Tag="ls:2" Margin="0,0,0,6"/>
+                <StackPanel x:Name="Corridas" DockPanel.Dock="Top"/>
+                <Button x:Name="BtnReintentarP1" DockPanel.Dock="Top" Style="{StaticResource BtnLink}" Margin="0,10,0,0"><TextBlock Text="REINTENTAR LO QUE FALLÓ →" Tag="ls:1" TextDecorations="Underline"/></Button>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+
+        <!-- ================================================ 2. DIAGNÓSTICO Y PLAN -->
+        <Grid x:Name="P2" Visibility="Collapsed" Margin="0,-2,0,-2">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="18"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Border Tag="cut:tl:20" BorderBrush="#991944F1" BorderThickness="1" Background="#8C0B1A4A" Padding="16">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Etiqueta}" Text="TEMPERATURA"/>
+                <TextBlock x:Name="P2TempSub" DockPanel.Dock="Bottom" HorizontalAlignment="Center" FontSize="12" Foreground="#B9BFD3" Text="midiendo..."/>
+                <Viewbox Width="150" Height="150" Margin="0,6"><Canvas x:Name="P2AnilloTemp" Width="120" Height="120"/></Viewbox>
+              </DockPanel>
+            </Border>
+            <Border Grid.Row="2" Tag="cut:tl:20" BorderBrush="#991944F1" BorderThickness="1" Background="#8C0B1A4A" Padding="16">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Etiqueta}" Text="CPU EN REPOSO"/>
+                <TextBlock x:Name="P2CpuSub" DockPanel.Dock="Bottom" HorizontalAlignment="Center" FontSize="12" Foreground="#B9BFD3" Text="midiendo..."/>
+                <Viewbox Width="150" Height="150" Margin="0,6"><Canvas x:Name="P2AnilloCpu" Width="120" Height="120"/></Viewbox>
+              </DockPanel>
+            </Border>
+          </Grid>
+          <Grid Grid.Column="2">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="16"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <UniformGrid Columns="4">
+              <Border Margin="0,0,9,0" BorderBrush="#B8893A" BorderThickness="3,0,0,0" Background="#8C0B1A4A" Padding="14,12"><StackPanel>
+                <TextBlock FontSize="11" FontWeight="Bold" Foreground="#B9BFD3" Text="ANDROID" Tag="ls:2"/>
+                <TextBlock x:Name="P2Android" Margin="0,4,0,0" FontFamily="{StaticResource FMontX}" FontSize="24" Text="—"/>
+                <TextBlock x:Name="P2AndroidSub" FontSize="12" Foreground="#E2BD78" Text=" "/></StackPanel></Border>
+              <Border Margin="3,0,6,0" BorderBrush="#B8893A" BorderThickness="3,0,0,0" Background="#8C0B1A4A" Padding="14,12"><StackPanel>
+                <TextBlock FontSize="11" FontWeight="Bold" Foreground="#B9BFD3" Text="RAM REAL" Tag="ls:2"/>
+                <TextBlock x:Name="P2Ram" Margin="0,4,0,0" FontFamily="{StaticResource FMontX}" FontSize="24" Text="—"/>
+                <TextBlock x:Name="P2RamSub" FontSize="12" Foreground="#E2BD78" Text=" "/></StackPanel></Border>
+              <Border Margin="6,0,3,0" BorderBrush="#B8893A" BorderThickness="3,0,0,0" Background="#8C0B1A4A" Padding="14,12"><StackPanel>
+                <TextBlock FontSize="11" FontWeight="Bold" Foreground="#B9BFD3" Text="ROOT" Tag="ls:2"/>
+                <TextBlock x:Name="P2Root" Margin="0,4,0,0" FontFamily="{StaticResource FMontX}" FontSize="24" Text="—"/>
+                <TextBlock x:Name="P2RootSub" FontSize="12" Foreground="#B9BFD3" Text=" "/></StackPanel></Border>
+              <Border Margin="9,0,0,0" BorderBrush="#B8893A" BorderThickness="3,0,0,0" Background="#8C0B1A4A" Padding="14,12"><StackPanel>
+                <TextBlock FontSize="11" FontWeight="Bold" Foreground="#B9BFD3" Text="JUEGOS" Tag="ls:2"/>
+                <TextBlock x:Name="P2Juegos" Margin="0,4,0,0" FontFamily="{StaticResource FMontX}" FontSize="24" Text="—"/>
+                <TextBlock x:Name="P2JuegosSub" FontSize="12" Foreground="#3DDC84" Text=" "/></StackPanel></Border>
+            </UniformGrid>
+            <Border Grid.Row="2" Tag="cut:tr:20" BorderBrush="#991944F1" BorderThickness="1" Background="#8C0B1A4A" Padding="20,18">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" FontFamily="{StaticResource FCinzel}" FontWeight="Bold" FontSize="18" Text="PLAN · ELEGÍ LOS MÓDULOS" Tag="ls:3"/>
+                <Button x:Name="BtnEjecutar" DockPanel.Dock="Bottom" Style="{StaticResource BtnAzul}" FontSize="15" Padding="16" Tag="cut:para:14" IsEnabled="False"><TextBlock x:Name="BtnEjecutarTexto" Text="DIAGNOSTICANDO..." Tag="ls:3"/></Button>
+                <StackPanel x:Name="Modulos" Margin="0,10,0,10"/>
+              </DockPanel>
+            </Border>
+          </Grid>
+          <Grid Grid.Column="4">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="16"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Border x:Name="P2Amenaza" Tag="cut:tl:16" BorderBrush="#E5484D" BorderThickness="1" Background="#1AE5484D" Padding="18,16">
+              <StackPanel>
+                <TextBlock x:Name="P2AmenazaTitulo" FontFamily="{StaticResource FMontX}" FontSize="12" Foreground="#FF8A8E" Text="AMENAZA DE FÁBRICA" Tag="ls:2"/>
+                <TextBlock x:Name="P2AmenazaPkg" Margin="0,8,0,0" FontFamily="{StaticResource FMono}" FontSize="12" TextWrapping="Wrap" Text="analizando..."/>
+                <TextBlock x:Name="P2AmenazaTexto" Margin="0,8,0,0" FontSize="12" LineHeight="18" Foreground="#B9BFD3" TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+            <Border Grid.Row="2" BorderBrush="#991944F1" BorderThickness="1" Background="#D902040E" Padding="18,16">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" FontFamily="{StaticResource FMono}" FontSize="12" FontWeight="Bold" Foreground="#D2A75A" Text="FICHA TÉCNICA" Tag="ls:2" Margin="0,0,0,6"/>
+                <StackPanel x:Name="Ficha" DockPanel.Dock="Top"/>
+                <Button x:Name="BtnInformeP2" DockPanel.Dock="Top" Style="{StaticResource BtnLink}" Margin="0,10,0,0" IsEnabled="False"><TextBlock Text="VER INFORME COMPLETO →" Tag="ls:1" TextDecorations="Underline"/></Button>
+              </DockPanel>
+            </Border>
+          </Grid>
+        </Grid>
+
+        <!-- ================================================ 3. OPTIMIZANDO -->
+        <Grid x:Name="P3" Visibility="Collapsed">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="300"/><ColumnDefinition Width="20"/><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="330"/></Grid.ColumnDefinitions>
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="20"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Border Tag="cut:tl:20" BorderBrush="#991944F1" BorderThickness="1" Background="#8C0B1A4A" Padding="20">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Etiqueta}" Text="TEMPERATURA"/>
+                <TextBlock x:Name="P3TempSub" DockPanel.Dock="Bottom" HorizontalAlignment="Center" FontSize="12" Foreground="#B9BFD3" Text=" "/>
+                <Viewbox Width="170" Height="170" Margin="0,8"><Canvas x:Name="P3AnilloTemp" Width="120" Height="120"/></Viewbox>
+              </DockPanel>
+            </Border>
+            <Border Grid.Row="2" Tag="cut:tl:20" BorderBrush="#991944F1" BorderThickness="1" Background="#8C0B1A4A" Padding="20">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Etiqueta}" Text="CPU EN REPOSO"/>
+                <TextBlock x:Name="P3CpuSub" DockPanel.Dock="Bottom" HorizontalAlignment="Center" FontSize="12" Foreground="#B9BFD3" Text=" "/>
+                <Viewbox Width="170" Height="170" Margin="0,8"><Canvas x:Name="P3AnilloCpu" Width="120" Height="120"/></Viewbox>
+              </DockPanel>
+            </Border>
+          </Grid>
+          <Grid Grid.Column="2">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="20"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <UniformGrid Columns="3">
+              <Border Margin="0,0,9,0" BorderBrush="#B8893A" BorderThickness="3,0,0,0" Background="#8C0B1A4A" Padding="16,14"><StackPanel>
+                <TextBlock FontSize="11" FontWeight="Bold" Foreground="#B9BFD3" Text="ANDROID" Tag="ls:2"/>
+                <TextBlock Margin="0,6,0,0"><Run x:Name="P3Android" FontFamily="{StaticResource FMontX}" FontSize="26" Text="—"/><Run Text=" "/><Run x:Name="P3AndroidSub" FontSize="13" FontWeight="Bold" Foreground="#E2BD78"/></TextBlock></StackPanel></Border>
+              <Border Margin="5,0,4,0" BorderBrush="#B8893A" BorderThickness="3,0,0,0" Background="#8C0B1A4A" Padding="16,14"><StackPanel>
+                <TextBlock FontSize="11" FontWeight="Bold" Foreground="#B9BFD3" Text="RAM REAL" Tag="ls:2"/>
+                <TextBlock Margin="0,6,0,0"><Run x:Name="P3Ram" FontFamily="{StaticResource FMontX}" FontSize="26" Text="—"/><Run Text=" "/><Run x:Name="P3RamSub" FontSize="13" FontWeight="Bold" Foreground="#E2BD78"/></TextBlock></StackPanel></Border>
+              <Border x:Name="P3AmenazasCaja" Margin="9,0,0,0" BorderBrush="#E5484D" BorderThickness="3,0,0,0" Background="#1AE5484D" Padding="16,14"><StackPanel>
+                <TextBlock FontSize="11" FontWeight="Bold" Foreground="#B9BFD3" Text="AMENAZAS" Tag="ls:2"/>
+                <TextBlock Margin="0,6,0,0"><Run x:Name="P3Amenazas" FontFamily="{StaticResource FMontX}" FontSize="26" Text="—"/><Run Text=" "/><Run x:Name="P3AmenazasSub" FontSize="13" FontWeight="Bold" Foreground="#FF8A8E"/></TextBlock></StackPanel></Border>
+            </UniformGrid>
+            <Border Grid.Row="2" Tag="cut:tr:20" BorderBrush="#991944F1" BorderThickness="1" Background="#8C0B1A4A" Padding="22,20">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" FontFamily="{StaticResource FCinzel}" FontWeight="Bold" FontSize="18" Text="MÓDULOS DE OPTIMIZACIÓN" Tag="ls:3"/>
+                <StackPanel DockPanel.Dock="Bottom">
+                  <Grid>
+                    <TextBlock FontSize="12" FontWeight="Bold" Foreground="#B9BFD3" Text="PROGRESO" Tag="ls:1"/>
+                    <TextBlock x:Name="ProgresoTexto" HorizontalAlignment="Right" FontSize="12" FontWeight="Bold" Foreground="#B9BFD3" Text="0 %"/>
+                  </Grid>
+                  <Grid Margin="0,8,0,0" Height="10" Background="#14275F" x:Name="ProgresoPista">
+                    <Rectangle x:Name="ProgresoBarra" HorizontalAlignment="Left" Width="0">
+                      <Rectangle.Fill><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#1944F1" Offset="0"/><GradientStop Color="#D2A75A" Offset="1"/></LinearGradientBrush></Rectangle.Fill>
+                      <Rectangle.Effect><DropShadowEffect Color="#1944F1" BlurRadius="16" ShadowDepth="0" Opacity="0.8"/></Rectangle.Effect>
+                    </Rectangle>
+                  </Grid>
+                </StackPanel>
+                <StackPanel x:Name="Filas" Margin="0,12,0,12"/>
+              </DockPanel>
+            </Border>
+          </Grid>
+          <Grid Grid.Column="4">
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="16"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border BorderBrush="#991944F1" BorderThickness="1" Background="#D902040E" Padding="18,16">
+              <DockPanel>
+                <TextBlock DockPanel.Dock="Top" FontFamily="{StaticResource FMono}" FontSize="12" FontWeight="Bold" Foreground="#D2A75A" Text="REGISTRO EN VIVO" Tag="ls:2" Margin="0,0,0,6"/>
+                <ScrollViewer x:Name="RegistroScroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <StackPanel x:Name="Registro"/>
+                    <TextBlock x:Name="Cursor" Style="{StaticResource TerminalTexto}" Foreground="#D2A75A" Text="_"/>
+                  </StackPanel>
+                </ScrollViewer>
+              </DockPanel>
+            </Border>
+            <Button x:Name="BtnVerResultado" Grid.Row="2" Style="{StaticResource BtnAzul}" FontSize="15" Padding="16" Tag="cut:para:14" IsEnabled="False"><TextBlock Text="VER RESULTADO" Tag="ls:2"/></Button>
+          </Grid>
+        </Grid>
+
+        <!-- ================================================ 4. RESULTADO -->
+        <Grid x:Name="P4" Visibility="Collapsed">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="20"/><ColumnDefinition Width="360"/></Grid.ColumnDefinitions>
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Style="{StaticResource Etiqueta}" Text="ANTES → DESPUÉS"/>
+            <UniformGrid x:Name="AntesDespues" DockPanel.Dock="Top" Columns="2" Margin="-7,16,-7,9"/>
+            <Border BorderBrush="#991944F1" BorderThickness="1" Background="#D902040E" Padding="20,16" Margin="0,7,0,0">
+              <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="Resumen"/></ScrollViewer>
+            </Border>
+          </DockPanel>
+          <DockPanel Grid.Column="2" LastChildFill="False">
+            <Button x:Name="BtnInforme" DockPanel.Dock="Top" Style="{StaticResource BtnAzul}" FontSize="14" Padding="16" Tag="cut:para:14"><TextBlock Text="ABRIR INFORME DEL CLIENTE" Tag="ls:2"/></Button>
+            <Button x:Name="BtnCarpeta" DockPanel.Dock="Top" Style="{StaticResource BtnLinea}" Margin="0,12,0,0"><TextBlock Text="ABRIR CARPETA DEL SERVICE" Tag="ls:2"/></Button>
+            <Button x:Name="BtnRestaurar" DockPanel.Dock="Top" Style="{StaticResource BtnLinea}" Margin="0,12,0,0"><TextBlock Text="RESTAURAR CAMBIOS" Tag="ls:2"/></Button>
+            <Border DockPanel.Dock="Top" Margin="0,18,0,0" BorderBrush="#B8893A" BorderThickness="1" Background="#1FB8893A" Padding="18">
+              <StackPanel>
+                <TextBlock FontFamily="{StaticResource FMontX}" FontSize="12" Foreground="#E2BD78" Text="SEGURIDAD · ÚLTIMO PASO" Tag="ls:2"/>
+                <TextBlock x:Name="SeguridadTexto" Margin="0,10,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Text="Con la depuración activada, cualquiera en el mismo WiFi puede controlar el box. Desactivala antes de entregarlo."/>
+                <Button x:Name="BtnDesactivar" Margin="0,10,0,0" Style="{StaticResource BtnAzul}" Background="#B8893A" Foreground="#04081A" FontSize="13" Padding="14"><TextBlock x:Name="BtnDesactivarTexto" Text="DESACTIVAR DEPURACIÓN" Tag="ls:2"/></Button>
+              </StackPanel>
+            </Border>
+            <Button x:Name="BtnOtroBox" DockPanel.Dock="Bottom" Style="{StaticResource BtnOro}" Padding="14">
+              <Button.Template>
+                <ControlTemplate TargetType="Button">
+                  <Grid x:Name="g" Background="Transparent">
+                    <Rectangle Stroke="#B3D2A75A" StrokeThickness="1" StrokeDashArray="3,3" SnapsToDevicePixels="True"/>
+                    <ContentPresenter Margin="14" HorizontalAlignment="Center"/>
+                  </Grid>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="g" Property="Background" Value="#1FD2A75A"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="g" Property="Background" Value="#1FD2A75A"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+              </Button.Template>
+              <TextBlock Text="+ OPTIMIZAR OTRO BOX" Tag="ls:2"/>
+            </Button>
+          </DockPanel>
+        </Grid>
+
+        <!-- ================================================ 5. HERRAMIENTAS -->
+        <UniformGrid x:Name="P5" Visibility="Collapsed" Columns="4" Rows="2" Margin="-9">
+          <Button x:Name="TVer" Style="{StaticResource Tile}" Margin="9"><StackPanel>
+            <Viewbox Width="34" Height="34" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Stroke="#1944F1" StrokeThickness="2" Data="M3,4 L21,4 A1,1 0 0 1 22,5 L22,16 A1,1 0 0 1 21,17 L3,17 A1,1 0 0 1 2,16 L2,5 A1,1 0 0 1 3,4 Z M8,21 L16,21 M12,17 L12,21"/></Canvas></Viewbox>
+            <TextBlock Margin="0,10,0,0" FontSize="17" FontWeight="Bold" Text="Ver y manejar pantalla"/>
+            <TextBlock Margin="0,10,0,0" FontSize="13" LineHeight="19" Foreground="#B9BFD3" TextWrapping="Wrap" Text="El box en tu PC: mouse, teclado, Ctrl+V y arrastrar APKs."/></StackPanel></Button>
+          <Button x:Name="TControl" Style="{StaticResource Tile}" Margin="9"><StackPanel>
+            <Viewbox Width="34" Height="34" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Stroke="#1944F1" StrokeThickness="2" Data="M10,2 L14,2 A3,3 0 0 1 17,5 L17,19 A3,3 0 0 1 14,22 L10,22 A3,3 0 0 1 7,19 L7,5 A3,3 0 0 1 10,2 Z M14,8 A2,2 0 1 1 10,8 A2,2 0 1 1 14,8 Z M10,14 L14,14 M10,17 L14,17"/></Canvas></Viewbox>
+            <TextBlock Margin="0,10,0,0" FontSize="17" FontWeight="Bold" Text="Control remoto"/>
+            <TextBlock Margin="0,10,0,0" FontSize="13" LineHeight="19" Foreground="#B9BFD3" TextWrapping="Wrap" Text="Flechas, OK, Atrás, Home y volumen desde la PC."/></StackPanel></Button>
+          <Button x:Name="TCaptura" Style="{StaticResource Tile}" Margin="9"><StackPanel>
+            <Viewbox Width="34" Height="34" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Stroke="#1944F1" StrokeThickness="2" Data="M3,8 A2,2 0 0 1 5,6 L7,6 L9,4 L15,4 L17,6 L19,6 A2,2 0 0 1 21,8 L21,18 A2,2 0 0 1 19,20 L5,20 A2,2 0 0 1 3,18 Z M16,13 A4,4 0 1 1 8,13 A4,4 0 1 1 16,13 Z"/></Canvas></Viewbox>
+            <TextBlock Margin="0,10,0,0" FontSize="17" FontWeight="Bold" Text="Captura"/>
+            <TextBlock Margin="0,10,0,0" FontSize="13" LineHeight="19" Foreground="#B9BFD3" TextWrapping="Wrap" Text="Foto de la pantalla del box, guardada en el pendrive."/></StackPanel></Button>
+          <Button x:Name="TEstado" Style="{StaticResource Tile}" Margin="9"><StackPanel>
+            <Viewbox Width="34" Height="34" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Stroke="#1944F1" StrokeThickness="2" Data="M14,14.8 L14,4 A2,2 0 0 0 10,4 L10,14.8 A4,4 0 1 0 14,14.8 Z"/></Canvas></Viewbox>
+            <TextBlock Margin="0,10,0,0" FontSize="17" FontWeight="Bold" Text="Estado del box"/>
+            <TextBlock Margin="0,10,0,0" FontSize="13" LineHeight="19" Foreground="#B9BFD3" TextWrapping="Wrap" Text="Temperatura, CPU, RAM, almacenamiento y WiFi."/></StackPanel></Button>
+          <Button x:Name="TApks" Style="{StaticResource Tile}" Margin="9"><StackPanel>
+            <Viewbox Width="34" Height="34" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Stroke="#1944F1" StrokeThickness="2" Data="M12,3 L12,15 M7,10 L12,15 L17,10 M4,21 L20,21"/></Canvas></Viewbox>
+            <TextBlock Margin="0,10,0,0" FontSize="17" FontWeight="Bold" Text="Instalar APKs"/>
+            <TextBlock Margin="0,10,0,0" FontSize="13" LineHeight="19" Foreground="#B9BFD3" TextWrapping="Wrap" Text="Todos los de la carpeta del pendrive, de una."/></StackPanel></Button>
+          <Button x:Name="TGoogle" Style="{StaticResource Tile}" Margin="9"><StackPanel>
+            <Viewbox Width="34" Height="34" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Stroke="#1944F1" StrokeThickness="2" Data="M16,8 A4,4 0 1 1 8,8 A4,4 0 1 1 16,8 Z M4,21 A8,8 0 0 1 20,21"/></Canvas></Viewbox>
+            <TextBlock Margin="0,10,0,0" FontSize="17" FontWeight="Bold" Text="Sesión de Google asistida"/>
+            <TextBlock Margin="0,10,0,0" FontSize="13" LineHeight="19" Foreground="#B9BFD3" TextWrapping="Wrap" Text="Abre la pantalla de cuenta: el cliente escribe con el teclado."/></StackPanel></Button>
+          <Button x:Name="TReintentar" Style="{StaticResource Tile}" Margin="9"><StackPanel>
+            <Viewbox Width="34" Height="34" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Stroke="#D2A75A" StrokeThickness="2" Data="M3,12 A9,9 0 1 0 6,5.3 L3,8 M3,3 L3,8 L8,8"/></Canvas></Viewbox>
+            <TextBlock Margin="0,10,0,0" FontSize="17" FontWeight="Bold" Text="Reintentar lo que falló"/>
+            <TextBlock Margin="0,10,0,0" FontSize="13" LineHeight="19" Foreground="#B9BFD3" TextWrapping="Wrap" Text="Repite solo los pasos fallidos de un box."/></StackPanel></Button>
+          <Button x:Name="TDepuracion" Style="{StaticResource Tile}" Margin="9" BorderBrush="#B8893A" Background="#24B8893A"><StackPanel>
+            <Viewbox Width="34" Height="34" HorizontalAlignment="Left"><Canvas Width="24" Height="24"><Path Stroke="#E2BD78" StrokeThickness="2" Data="M5,11 L19,11 A1,1 0 0 1 20,12 L20,20 A1,1 0 0 1 19,21 L5,21 A1,1 0 0 1 4,20 L4,12 A1,1 0 0 1 5,11 Z M8,11 L8,7 A4,4 0 0 1 16,7 L16,11"/></Canvas></Viewbox>
+            <TextBlock Margin="0,10,0,0" FontSize="17" FontWeight="Bold" Foreground="#E2BD78" Text="Desactivar depuración"/>
+            <TextBlock Margin="0,10,0,0" FontSize="13" LineHeight="19" TextWrapping="Wrap" Text="Cerrá la puerta antes de entregar el box."/></StackPanel></Button>
+        </UniformGrid>
+      </Grid>
+
+      <!-- ======================================================== PIE -->
+      <Grid Grid.Row="2">
+        <Button x:Name="BtnPieVolver" Style="{StaticResource BtnLink}" Foreground="#B9BFD3" FontWeight="Normal" Visibility="Collapsed"><TextBlock x:Name="PieVolverTexto" Text="← PASO 2 DE 4 · DIAGNÓSTICO" Tag="ls:1"/></Button>
+        <TextBlock x:Name="PieIzq" FontSize="12" Foreground="#B9BFD3" Text="PASO 1 DE 4 · CONECTAR" Tag="ls:1"/>
+        <TextBlock HorizontalAlignment="Right" FontSize="12" Foreground="#B9BFD3" Text="WHATSAPP 3482-408427 · @TROYA.TECH" Tag="ls:1"/>
+      </Grid>
+    </Grid>
+
+    <!-- Velo mientras hay una ventana de confirmación abierta -->
+    <Rectangle x:Name="Velo" Fill="#B304081A" Visibility="Collapsed"/>
+  </Grid>
+</Window>

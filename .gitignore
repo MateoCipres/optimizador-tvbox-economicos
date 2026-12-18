@@ -33,3 +33,6 @@ desktop.ini
 grabaciones/
 apks_para_instalar/*
 !apks_para_instalar/LEEME.txt
+
+# Configuración local de herramientas de diseño
+.impeccable/

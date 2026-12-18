@@ -1,8 +1,12 @@
-# Optimizador de TV Box económicos
+# optiTECH TV Box
+
+**by Troya Tech** · repositorio `optimizador-tvbox-economicos`
+
+![optiTECH TV Box: pantalla de diagnóstico y plan](docs/app/2_diagnostico.png)
 
 Herramienta para Windows que **revisa y acelera TV Box / TV Stick Android baratos** (los "genéricos" chinos), sin romper los juegos que traen, y que **avisa si el equipo trae malware de fábrica**.
 
-Está pensada para técnicos y para usuarios que **nunca usaron ADB**: se hace doble clic, se escribe la IP del box y el programa pregunta antes de cada cambio.
+Está pensada para técnicos y para usuarios que **nunca usaron ADB**: se hace doble clic en **`optiTECH TV Box.bat`**, se escribe la IP del box y el programa pregunta antes de cada cambio. Hay una **app con ventanas** y una **versión de consola** (`INICIAR.bat`) que hacen lo mismo.
 
 > ⚠️ Leé el [AVISO](AVISO.md) antes de usarlo. No se distribuyen juegos ni ROMs.
 
@@ -88,7 +92,26 @@ Listo: herramientas descargadas y verificadas.
 
 > En muchos boxes genéricos la depuración ya viene activada.
 
-### 4. Ejecutar
+### 4. Ejecutar: la app (recomendado)
+
+Doble clic en **`optiTECH TV Box.bat`**. Se abre la app (PowerShell + WPF, viene con Windows 10 y 11: no se instala nada y corre desde el pendrive). Tiene cinco pantallas:
+
+| | |
+|---|---|
+| ![Conectar](docs/app/1_conectar.png) | ![Diagnóstico y plan](docs/app/2_diagnostico.png) |
+| **1. Conectar:** IP o búsqueda en la red. Si no conecta, explica qué activar en el box. | **2. Diagnóstico y plan:** lo que dice la caja contra lo real, amenazas de fábrica, ficha técnica y los módulos para elegir. |
+| ![Optimizando](docs/app/3_optimizando.png) | ![Resultado](docs/app/4_resultado.png) |
+| **3. Optimizando:** estado de cada módulo y registro en vivo. Antes de cada cambio pide confirmación. | **4. Resultado:** temperatura, CPU, RAM y apps basura **medidas** antes y después, REINTENTAR lo que falló, informe, restaurar y desactivar depuración. |
+| ![Herramientas](docs/app/5_herramientas.png) | |
+| **5. Herramientas:** ver y manejar la pantalla, control remoto, captura, estado, instalar APKs, sesión de Google asistida, reintentar y desactivar depuración. | |
+
+*(Capturas hechas con un box de demostración simulado, sin datos de clientes.)*
+
+La app usa el mismo motor que la consola (`optimizar.ps1`, `herramientas.ps1` y `lib\`), con las mismas reglas: nada de contraseñas, nunca la tarjeta SD ni `/system` y confirmación antes de cada cambio. La ventana no se congela: el trabajo corre en segundo plano. Si la app no abre, usá `INICIAR.bat` y mirá `salida\optitech_error.txt`.
+
+La marca (logo y fuentes Cinzel y Montserrat) se carga desde `marca\`. Las fuentes vienen en el repo con su licencia ([OFL](marca/fuentes/OFL.txt)); el logo no está en el repo: sin él la app muestra solo el nombre, con Segoe UI de respaldo.
+
+### 4b. Ejecutar en consola
 
 Doble clic en **`INICIAR.bat`**. Se abre un menú:
 
@@ -283,7 +306,7 @@ Los informes de boxes nuevos son lo más útil. Ver [CONTRIBUIR.md](CONTRIBUIR.m
 
 ## English (short)
 
-**Cheap Android TV Box optimizer** for Windows (PowerShell 5.1, no install, no admin rights).
+**optiTECH TV Box, by Troya Tech: cheap Android TV Box optimizer** for Windows (PowerShell 5.1, no install, no admin rights). Double-click `optiTECH TV Box.bat` for the desktop app (WPF, five screens: connect, diagnostic and plan, progress, measured before/after result, tools) or `INICIAR.bat` for the console version; both use the same engine.
 
 - **Diagnostic first, read-only.** It compares what the box claims (Android version, RAM) with what it really has, detects games and emulators so they are protected, and flags factory malware: system-UID apps from unknown vendors, silent installers, deceptive `/system` folder names, suspicious connections. It writes a technical report and a client-friendly HTML report.
 - **Then it shows a plan and asks** before every step:

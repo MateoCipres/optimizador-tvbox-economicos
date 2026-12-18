@@ -1,5 +1,7 @@
 ﻿# Funciones compartidas por optimizar.ps1 y herramientas.ps1 (se cargan con: . lib\comun.ps1)
 # Requiere que antes esté definida $Raiz (carpeta del proyecto).
+# Los mensajes y preguntas pasan por lib\ui.ps1: en la consola se ven como siempre; en la app, en la ventana.
+. (Join-Path $PSScriptRoot "ui.ps1")
 
 function Buscar-Adb {
     @((Join-Path $Raiz "herramientas\platform-tools\adb.exe"), (Join-Path $Raiz "platform-tools\adb.exe")) | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -36,8 +38,8 @@ function Get-SubredesLocales {
 # Escanea las subredes locales buscando el puerto de ADB abierto. Devuelve objetos {Ip, Modelo, Estado}.
 function Buscar-Boxes([string]$Adb, [int]$Puerto = 5555, [int]$EsperaMs = 1500) {
     $subredes = Get-SubredesLocales
-    if (-not $subredes.Count) { Write-Host "  No encuentro una red local en esta PC (¿está conectada al router?)." -ForegroundColor Yellow; return @() }
-    Write-Host "  Buscando TV Box en la red $(($subredes | ForEach-Object { $_ + '0/24' }) -join ', ') (puerto $Puerto)..."
+    if (-not $subredes.Count) { UI-Log 'AVISO' "No encuentro una red local en esta PC (¿está conectada al router?)."; return @() }
+    UI-Log 'TEXTO' "  Buscando TV Box en la red $(($subredes | ForEach-Object { $_ + '0/24' }) -join ', ') (puerto $Puerto)..."
     $intentos = foreach ($s in $subredes) { foreach ($n in 1..254) {
         $c = New-Object System.Net.Sockets.TcpClient
         [pscustomobject]@{ Ip = "$s$n"; Cliente = $c; Res = $c.BeginConnect("$s$n", $Puerto, $null, $null) }
@@ -72,20 +74,8 @@ function Elegir-Box([string]$Adb, [int]$Puerto = 5555) {
     return ""
 }
 
-# Pregunta S/N con respuesta por defecto (Enter = por defecto). Sin teclado (entrada cortada) = NO.
-function Confirmar([string]$Texto, [bool]$PorDefecto = $false) {
-    $suf = if ($PorDefecto) { "(S/n, Enter = Sí)" } else { "(s/N, Enter = No)" }
-    for ($i = 0; $i -lt 5; $i++) {
-        $r = Read-Host "  $Texto $suf"
-        if ($null -eq $r) { return $false }
-        $r = $r.Trim().ToLower()
-        if ($r -eq '') { return $PorDefecto }
-        if ($r -in 's','si','sí','y') { return $true }
-        if ($r -in 'n','no') { return $false }
-        Write-Host "  Respondé S o N." -ForegroundColor Yellow
-    }
-    return $false
-}
+# Pregunta S/N con respuesta por defecto (Enter = por defecto). Sin teclado (entrada cortada) = NO. En la app: cuadro de confirmación.
+function Confirmar([string]$Texto, [bool]$PorDefecto = $false) { return (UI-Preguntar $Texto $PorDefecto) }
 
 # ---------------------------------------------------------------- comandos en el box con el error real
 # Comillas para la línea de comandos de Windows (adb.exe la lee con las reglas de MSVCRT).
@@ -142,27 +132,14 @@ function Texto-Error($r) {
 # Antes de cualquier paso con root: prueba "su -c id". Si no da uid=0, pide aceptar el cartel de Superuser
 # en la TV y reintenta hasta 3 veces. Devuelve $true si hay root.
 function Confirmar-Root([string]$Adb, [string]$Dev) {
-    Write-Host ""
-    Write-Host "  Probando el root del box (su -c id)... si en la TV aparece un cartel de Superuser, aceptalo." -ForegroundColor Cyan
+    UI-Log 'TEXTO' ""
+    UI-Log 'TEXTO' "  Probando el root del box (su -c id)... si en la TV aparece un cartel de Superuser, aceptalo." 'Cyan'
     for ($i = 0; $i -le 3; $i++) {
         $r = Invoke-BoxShell $Adb $Dev "su -c id" 30
-        if ($r.Salida -match 'uid=0\(') { Write-Host "  [OK] Root disponible." -ForegroundColor Green; return $true }
-        Write-Host ""
-        Write-Host ("  " + ("#" * 66)) -ForegroundColor Yellow
-        Write-Host "  ##"  -ForegroundColor Yellow
-        Write-Host "  ##   MIRÁ LA TV: aceptá el cartel de Superuser" -ForegroundColor Yellow
-        Write-Host "  ##   Marcá 'Recordar' / 'Siempre' y elegí 'Permitir'." -ForegroundColor Yellow
-        Write-Host "  ##   (Si no aparece nada: abrí la app Superuser en el box y" -ForegroundColor Yellow
-        Write-Host "  ##    permití 'shell' / 'com.android.shell'.)" -ForegroundColor Yellow
-        Write-Host "  ##" -ForegroundColor Yellow
-        Write-Host ("  " + ("#" * 66)) -ForegroundColor Yellow
-        Write-Host "  Respuesta de su: $(Texto-Error $r)" -ForegroundColor DarkYellow
-        if ($i -lt 3) {
-            $x = Read-Host "  Cuando lo hayas aceptado, apretá Enter para probar de nuevo (intento $($i + 1) de 3)"
-            if ($null -eq $x) { break }
-        }
+        if ($r.Salida -match 'uid=0\(') { UI-Log 'OK' "Root disponible."; return $true }
+        if (-not (UI-Superuser ($i + 1) 3 (Texto-Error $r))) { break }
     }
-    Write-Host "  [!]  No hay permiso de root: se saltean SOLO los pasos que lo necesitan. El resto sigue normal." -ForegroundColor Yellow
+    UI-Log 'AVISO' "No hay permiso de root: se saltean SOLO los pasos que lo necesitan. El resto sigue normal."
     return $false
 }
 
@@ -191,77 +168,209 @@ function Abrir-AgregarCuenta([string]$Adb, [string]$Dev) {
 }
 
 function Iniciar-SesionGoogleAsistido([string]$Adb, [string]$Dev, [string]$Scrcpy) {
-    Write-Host ""
-    Write-Host "  INICIO DE SESIÓN DE GOOGLE ASISTIDO" -ForegroundColor Cyan
+    UI-Log 'TEXTO' ""
+    UI-Log 'TEXTO' "  INICIO DE SESIÓN DE GOOGLE ASISTIDO" 'Cyan'
     $gms = Invoke-BoxShell $Adb $Dev "pm path com.google.android.gms" 20
     if ($gms.Salida -notmatch 'package:') {
-        Write-Host "  [!]  Este box no tiene los servicios de Google (Google Play Services): no se puede iniciar sesión de Google." -ForegroundColor Yellow
+        UI-Log 'AVISO' "Este box no tiene los servicios de Google (Google Play Services): no se puede iniciar sesión de Google."
         return $null
     }
     $antes = Contar-CuentasGoogle $Adb $Dev
-    Write-Host ""
-    Write-Host ("  " + ("#" * 70)) -ForegroundColor Yellow
-    Write-Host "  ##" -ForegroundColor Yellow
-    Write-Host "  ##   Que el CLIENTE escriba su correo y contraseña" -ForegroundColor Yellow
-    Write-Host "  ##   con el teclado de la PC (en la ventana del box)." -ForegroundColor Yellow
-    Write-Host "  ##" -ForegroundColor Yellow
-    Write-Host "  ##   Recomendado: una cuenta de Google SECUNDARIA" -ForegroundColor Yellow
-    Write-Host "  ##   (este box puede traer malware de fábrica)." -ForegroundColor Yellow
-    Write-Host "  ##" -ForegroundColor Yellow
-    Write-Host ("  " + ("#" * 70)) -ForegroundColor Yellow
-    Write-Host "  El técnico no mira ni escribe la contraseña. Este programa NO la ve, NO la guarda y NO la escribe:"
-    Write-Host "  lo que se tipea va directo de la ventana al box. Si Google pide un código, llega al celular del cliente."
-    if (-not (Confirmar "¿El cliente está listo para escribir su cuenta?" $true)) { Write-Host "  Cancelado. No se tocó nada."; return $null }
+    $cartel = @("Que el CLIENTE escriba su correo y contraseña", "con el teclado de la PC (en la ventana del box).", "",
+                "Recomendado: una cuenta de Google SECUNDARIA", "(este box puede traer malware de fábrica).")
+    $detalle = "El técnico no mira ni escribe la contraseña. Este programa NO la ve, NO la guarda y NO la escribe: lo que se tipea va directo de la ventana al box. Si Google pide un código, llega al celular del cliente."
+    if (-not (UI-Cartel "SESIÓN DE GOOGLE ASISTIDA" $cartel $detalle "¿El cliente está listo para escribir su cuenta?")) { UI-Log 'INFO' "Cancelado. No se tocó nada."; return $null }
 
     $pant = Abrir-AgregarCuenta $Adb $Dev
-    if ($pant) { Write-Host "  [OK] En el box se abrió: $pant" -ForegroundColor Green }
-    else { Write-Host "  [!]  No pude abrir la pantalla de cuentas: en el box entrá a Ajustes > Cuentas > Agregar cuenta > Google." -ForegroundColor Yellow }
+    if ($pant) { UI-Log 'OK' "En el box se abrió: $pant" }
+    else { UI-Log 'AVISO' "No pude abrir la pantalla de cuentas: en el box entrá a Ajustes > Cuentas > Agregar cuenta > Google." }
 
     $esperoConEnter = $true
     if ($Scrcpy) {
         $env:ADB = $Adb    # scrcpy usa el mismo adb
         # Sin grabación y sin copiar el portapapeles del box a la PC.
         $a = @("-s", $Dev, "--stay-awake", "--no-audio", "--no-clipboard-autosync", "--max-fps", "30", "--window-title", "`"Cuenta de Google - la escribe el CLIENTE`"")
-        Write-Host "  Abriendo la pantalla del box en la PC. Cuando terminen, CERRÁ esa ventana para seguir." -ForegroundColor Cyan
+        UI-Log 'TEXTO' "  Abriendo la pantalla del box en la PC. Cuando terminen, CERRÁ esa ventana para seguir." 'Cyan'
         $ini = Get-Date
         try {
             $p = Start-Process -FilePath $Scrcpy -ArgumentList $a -WorkingDirectory (Split-Path $Scrcpy) -WindowStyle Minimized -PassThru
             $p.WaitForExit()
             if (((Get-Date) - $ini).TotalSeconds -ge 8) { $esperoConEnter = $false }
-            else { Write-Host "  [!]  La ventana de scrcpy se cerró enseguida (¿falló la conexión?). Pueden seguir con el control remoto o un teclado USB." -ForegroundColor Yellow }
-        } catch { Write-Host "  [!]  No pude abrir scrcpy: $($_.Exception.Message)" -ForegroundColor Yellow }
+            else { UI-Log 'AVISO' "La ventana de scrcpy se cerró enseguida (¿falló la conexión?). Pueden seguir con el control remoto o un teclado USB." }
+        } catch { UI-Log 'AVISO' "No pude abrir scrcpy: $($_.Exception.Message)" }
     } else {
-        Write-Host "  [!]  No encuentro scrcpy (se baja con descargas.bat): que el cliente escriba con el control remoto o un teclado USB en el box." -ForegroundColor Yellow
+        UI-Log 'AVISO' "No encuentro scrcpy (se baja con descargas.bat): que el cliente escriba con el control remoto o un teclado USB en el box."
     }
-    if ($esperoConEnter) { [void](Read-Host "  Cuando el cliente termine, apretá Enter") }
+    if ($esperoConEnter) { UI-Esperar "Cuando el cliente termine, apretá Enter" }
 
     # Verificación: solo cuántas cuentas de Google hay, nunca cuáles.
     $despues = Contar-CuentasGoogle $Adb $Dev
-    if ($despues -lt 0) { Write-Host "  [!]  No pude verificar si quedó una cuenta (fijate en el box: Ajustes > Cuentas)." -ForegroundColor Yellow }
-    elseif ($antes -ge 0 -and $despues -gt $antes) { Write-Host "  [OK] Se agregó una cuenta de Google en el box." -ForegroundColor Green }
-    elseif ($despues -gt 0) { Write-Host "  [OK] El box tiene una cuenta de Google ($despues en total), pero no se detectó una nueva: ¿ya estaba?" -ForegroundColor Green }
+    if ($despues -lt 0) { UI-Log 'AVISO' "No pude verificar si quedó una cuenta (fijate en el box: Ajustes > Cuentas)." }
+    elseif ($antes -ge 0 -and $despues -gt $antes) { UI-Log 'OK' "Se agregó una cuenta de Google en el box." }
+    elseif ($despues -gt 0) { UI-Log 'OK' "El box tiene una cuenta de Google ($despues en total), pero no se detectó una nueva: ¿ya estaba?" }
     else {
-        Write-Host "  [!]  No quedó ninguna cuenta de Google en el box." -ForegroundColor Yellow
-        Write-Host "       Si dio error al conectar: revisá que la fecha y la hora del box estén bien y que haya internet."
+        UI-Log 'AVISO' "No quedó ninguna cuenta de Google en el box."
+        UI-Log 'INFO' "Si dio error al conectar: revisá que la fecha y la hora del box estén bien y que haya internet."
     }
     return [pscustomobject]@{ Antes = $antes; Despues = $despues; Agregada = ($antes -ge 0 -and $despues -gt $antes) }
 }
 
-# Ofrece desactivar la depuración (ADB) al terminar. Por defecto: Sí.
-function Ofrecer-DesactivarDepuracion([string]$Adb, [string]$Dev) {
-    Write-Host ""
-    Write-Host "  SEGURIDAD: desactivar la depuración (ADB) del box" -ForegroundColor Cyan
-    Write-Host "  Con la depuración por red activada, cualquier PC de la misma red Wi-Fi que haya sido autorizada"
-    Write-Host "  (y en algunos boxes, CUALQUIER PC sin pedir permiso) puede ver la pantalla, instalar apps y controlar"
-    Write-Host "  el box por completo. Al cliente no le sirve para nada: es una puerta abierta. Recomendado: desactivarla."
-    Write-Host "  Ojo: después, para usar restaurar.bat o las herramientas, hay que volver a activarla en el box"
-    Write-Host "  (Ajustes > Opciones de desarrollador > Depuración USB)."
-    if (-not (Confirmar "¿Desactivar la depuración ahora?" $true)) { Write-Host "  Queda activada. Acordate de avisarle al cliente." -ForegroundColor Yellow; return $false }
-    # Al desactivarla, el box corta la conexión: no se espera respuesta.
+# Desactiva la depuración (ADB). Al desactivarla, el box corta la conexión: no se espera respuesta.
+function Desactivar-Depuracion([string]$Adb, [string]$Dev) {
     Invoke-AdbRaw $Adb "-s $Dev shell settings put global adb_enabled 0" -NoEsperar
     Start-Sleep 4
     & $Adb disconnect $Dev *> $null
-    Write-Host "  [OK] Depuración desactivada. La conexión con el box se cerró." -ForegroundColor Green
-    Write-Host "       Nota: algunos firmwares la vuelven a activar solos al reiniciar; si pasa, se puede desactivar a mano."
+}
+$script:TextoSeguridadDepuracion = @(
+    "Con la depuración por red activada, cualquier PC de la misma red Wi-Fi que haya sido autorizada",
+    "(y en algunos boxes, CUALQUIER PC sin pedir permiso) puede ver la pantalla, instalar apps y controlar",
+    "el box por completo. Al cliente no le sirve para nada: es una puerta abierta. Recomendado: desactivarla.",
+    "Ojo: después, para usar restaurar.bat o las herramientas, hay que volver a activarla en el box",
+    "(Ajustes > Opciones de desarrollador > Depuración USB).")
+# Ofrece desactivar la depuración (ADB) al terminar. Por defecto: Sí.
+function Ofrecer-DesactivarDepuracion([string]$Adb, [string]$Dev) {
+    UI-Log 'TEXTO' ""
+    UI-Log 'TEXTO' "  SEGURIDAD: desactivar la depuración (ADB) del box" 'Cyan'
+    foreach ($l in $script:TextoSeguridadDepuracion) { UI-Log 'TEXTO' "  $l" }
+    if (-not (Confirmar "¿Desactivar la depuración ahora?" $true)) { UI-Log 'TEXTO' "  Queda activada. Acordate de avisarle al cliente." 'Yellow'; return $false }
+    Desactivar-Depuracion $Adb $Dev
+    UI-Log 'OK' "Depuración desactivada. La conexión con el box se cerró."
+    UI-Log 'INFO' "Nota: algunos firmwares la vuelven a activar solos al reiniciar; si pasa, se puede desactivar a mano."
     return $true
+}
+
+# Deja constancia en el informe del cliente de que se desactivó la depuración (y lo regenera).
+function Registrar-DepuracionDesactivada([string]$Informe) {
+    if (-not $Informe -or -not (Test-Path $Informe)) { return }
+    Add-Content -Encoding UTF8 (Join-Path $Informe "limpieza.txt") "Se desactivó la depuración (ADB) para que nadie pueda controlar el equipo por la red."
+    & (Join-Path $Raiz "lib\diagnostico.ps1") -RegenerarHtml $Informe | Out-Null
+}
+
+# ---------------------------------------------------------------- conexión (la usan la consola y la app)
+# Prueba conectar por red. Devuelve 'ok', 'sin-equipo' (nadie en esa IP), 'sin-adb' (responde pero sin depuración por red),
+# 'no-autorizado' (no se aceptó "Permitir depuración" en la TV) u 'offline'. Espera hasta $EsperaS a que acepten el cartel.
+function Probar-Conexion([string]$Adb, [string]$Ip, [int]$Puerto = 5555, [int]$EsperaS = 120) {
+    $dev = "${Ip}:$Puerto"
+    & $Adb start-server *> $null
+    $abierto = $false
+    try { $c = New-Object System.Net.Sockets.TcpClient; $r = $c.BeginConnect($Ip, $Puerto, $null, $null); $abierto = $r.AsyncWaitHandle.WaitOne(3000) -and $c.Connected; $c.Close() } catch {}
+    if (-not $abierto) {
+        $responde = Test-Connection -ComputerName $Ip -Count 2 -Quiet -ErrorAction SilentlyContinue
+        if ($responde) { return 'sin-adb' } else { return 'sin-equipo' }
+    }
+    & $Adb connect $dev *> $null
+    $avisado = $false; $fin = (Get-Date).AddSeconds($EsperaS); $e = ""
+    while ((Get-Date) -lt $fin) {
+        $l = (& $Adb devices 2>$null) | Where-Object { $_ -match "^$([regex]::Escape($dev))\s+(\S+)" }
+        $e = if ($l) { ($l -split '\s+')[1] } else { "" }
+        if ($e -eq "device") { return 'ok' }
+        if ($e -eq "unauthorized" -and -not $avisado) {
+            UI-Log 'AVISO' "MIRÁ LA TV: tiene que aparecer el cartel '¿Permitir depuración USB?'."
+            UI-Log 'INFO' "Marcá 'Permitir siempre desde esta computadora' y elegí 'Aceptar' con el control. Te espero hasta $([math]::Round($EsperaS / 60)) minutos..."
+            UI-Evento 'autorizar' $null
+            $avisado = $true
+        }
+        if ($e -eq "offline" -or -not $e) { & $Adb disconnect $dev *> $null; & $Adb connect $dev *> $null }
+        if ($global:TroyaUI -and $global:TroyaUI.Cerrando) { break }
+        Start-Sleep 3
+    }
+    if ($e -eq 'unauthorized') { return 'no-autorizado' }
+    return 'offline'
+}
+
+# Qué pasó y qué hacer, según el resultado de Probar-Conexion. Devuelve {Titulo; Lineas}.
+function Textos-ErrorConexion([string]$Resultado, [string]$Ip) {
+    switch ($Resultado) {
+        'sin-equipo' { [pscustomobject]@{ Titulo = "No encuentro ningún equipo en $Ip."; Lineas = @(
+            "Fijate que la PC y el box estén conectados al MISMO router/Wi-Fi.",
+            "Revisá la IP en el box (Ajustes > Red). Puede cambiar si el box se reinició.",
+            "Si el box está apagado o en reposo, encendelo y volvé a intentar.") } }
+        'sin-adb' { [pscustomobject]@{ Titulo = "El box responde, pero no tiene activada la 'depuración por red' (ADB)."; Lineas = @(
+            "Ajustes > Preferencias del dispositivo > Información (o 'Acerca de').",
+            "Tocá 7 veces 'Compilación' / 'Número de compilación' hasta que diga 'Ya sos desarrollador'.",
+            "Volvé a Ajustes > Opciones de desarrollador y activá 'Depuración USB' y, si existe, 'Depuración por red / ADB por red'.",
+            "En Android 11 o más nuevo puede aparecer 'Depuración inalámbrica' con código de vinculación (eso se hace desde INICIAR.bat).") } }
+        default { [pscustomobject]@{ Titulo = "No se pudo autorizar la conexión."; Lineas = @(
+            "Si el cartel nunca apareció: en Opciones de desarrollador desactivá y volvé a activar 'Depuración USB', y tocá 'Revocar autorizaciones de depuración USB'.",
+            "Si sigue igual, reiniciá el box.",
+            "Si apretaste 'Cancelar' por error, volvé a intentar: el cartel vuelve a salir.") } }
+    }
+}
+
+# Pasos para activar la depuración y encontrar la IP (los mismos de GUIA_TECNICOS.html). Lista de {Titulo, Lineas}.
+function Textos-AyudaConexion {
+    $redes = @(Get-SubredesLocales)
+    $ip = @("Ajustes > Red > tocá el Wi-Fi conectado > 'Dirección IP'. O Acerca de > Estado.", "Es algo como 192.168.1.50.")
+    if ($redes.Count) { $ip += "Tiene que empezar igual que esta PC: $(($redes | ForEach-Object { $_ + 'xxx' }) -join ' o ')" }
+    $ip += "Si ves 'IP estática' con un número cargado, ese no sirve: dejá la red en automático (DHCP)."
+    @(
+        [pscustomobject]@{ Titulo = "PASO 1. Activar la depuración en el box (con el control)"; Lineas = @(
+            "Abrí Ajustes (el engranaje). Si ves un menú simple, buscá 'Más ajustes' o 'Avanzado'.",
+            "Entrá a 'Acerca de' o 'Información' (en Android TV: Ajustes > Preferencias del dispositivo > Información).",
+            "Bajá hasta 'Número de compilación' o 'Compilación' y apretá OK 7 veces, hasta que diga 'Ya sos desarrollador'.",
+            "Volvé atrás, entrá a 'Opciones de desarrollador' y activá 'Depuración USB'. Si aparece, activá también 'Depuración por red' o 'ADB por red'.") }
+        [pscustomobject]@{ Titulo = "PASO 2. Encontrar la IP del box"; Lineas = $ip }
+        [pscustomobject]@{ Titulo = "PASO 3. Revisá"; Lineas = @(
+            "La PC y el box en el MISMO Wi-Fi o router (no en la red de 'invitados').",
+            "El box encendido, no en reposo.",
+            "Cuando vuelva a intentar, MIRÁ LA TV y aceptá 'Permitir depuración' con el control.") }
+    )
+}
+
+# ---------------------------------------------------------------- medir el box (antes / después) y estado
+# Temperatura (la zona más alta), CPU en reposo (2 s de /proc/stat), núcleos activos y RAM libre (MemAvailable).
+function Medir-Box([string]$Adb, [string]$Dev, [int]$MuestraS = 2) {
+    $sh = { param($c) (& $Adb -s $Dev shell $c 2>$null | Out-String).Trim() }
+    $temp = $null
+    foreach ($t in ((& $sh "cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null") -split "\s+")) {
+        if ($t -match '^-?\d+$') { $v = [double]$t; if ([math]::Abs($v) -gt 1000) { $v = $v / 1000 }; if ($v -gt 0 -and $v -lt 150 -and ($null -eq $temp -or $v -gt $temp)) { $temp = $v } }
+    }
+    $leer = { $l = (& $sh "head -1 /proc/stat") -split '\s+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [double]$_ }; if ($l.Count -ge 4) { , $l } else { $null } }
+    $a = & $leer; Start-Sleep -Seconds $MuestraS; $b = & $leer
+    $cpu = $null
+    if ($a -and $b) {
+        $tot = ($b | Measure-Object -Sum).Sum - ($a | Measure-Object -Sum).Sum
+        $idle = ($b[3] + $(if ($b.Count -gt 4) { $b[4] } else { 0 })) - ($a[3] + $(if ($a.Count -gt 4) { $a[4] } else { 0 }))
+        if ($tot -gt 0) { $cpu = [math]::Round(100 * ($tot - $idle) / $tot) }
+    }
+    $nuc = 0
+    foreach ($r in ((& $sh "cat /sys/devices/system/cpu/online") -split ',')) { if ($r -match '^(\d+)-(\d+)$') { $nuc += [int]$Matches[2] - [int]$Matches[1] + 1 } elseif ($r -match '^\d+$') { $nuc++ } }
+    $libre = $null; if ((& $sh "grep MemAvailable /proc/meminfo") -match '(\d+)') { $libre = [math]::Round([double]$Matches[1] / 1024) }
+    [pscustomobject]@{ TempC = $(if ($null -ne $temp) { [math]::Round($temp) } else { $null }); CpuPct = $cpu; Nucleos = $nuc; RamLibreMb = $libre }
+}
+
+# Estado completo del box (lo que muestra Herramientas > Estado del box). Solo lectura.
+function Leer-EstadoBox([string]$Adb, [string]$Dev) {
+    $sh = { param($c) (& $Adb -s $Dev shell $c 2>$null | Out-String).Trim() }
+    $mem = & $sh "cat /proc/meminfo"
+    $kb = { param($n) if ($mem -match "$n\:\s+(\d+)") { [int64]$Matches[1] } else { 0 } }
+    $alm = @(); $vistos = @()
+    foreach ($linea in ((& $sh "df /data /storage/* 2>/dev/null") -split "`n" | Select-Object -Skip 1)) {
+        $c = $linea.Trim() -split '\s+'
+        if ($c.Count -lt 6 -or $c[1] -notmatch '^\d+$') { continue }
+        $mp = $c[-1]
+        if ($mp -in '/storage', '/storage/emulated', '/storage/self' -or $vistos -contains $mp) { continue }
+        $vistos += $mp
+        $alm += [pscustomobject]@{ Nombre = $(if ($mp -eq '/data') { "Memoria interna" } else { "Tarjeta / USB ($($mp -replace '^/storage/',''))" }); TotalGb = [double]$c[1] / 1MB; LibreGb = [double]$c[3] / 1MB; Uso = $c[4] }
+    }
+    $temps = @()
+    foreach ($l in ((& $sh "for z in /sys/class/thermal/thermal_zone*; do echo `$(cat `$z/type 2>/dev/null) `$(cat `$z/temp 2>/dev/null); done") -split "`n")) {
+        $p = $l.Trim() -split '\s+'
+        if ($p.Count -ge 2 -and $p[-1] -match '^-?\d+$') { $t = [double]$p[-1]; if ([math]::Abs($t) -gt 1000) { $t = $t / 1000 }; $temps += [pscustomobject]@{ Zona = $p[0]; C = $t } }
+    }
+    $red = $null
+    $wifi = & $sh "dumpsys wifi | grep -m1 mWifiInfo"
+    if ($wifi -match 'RSSI: (-?\d+)') {
+        $rssi = [int]$Matches[1]
+        $red = [pscustomobject]@{ Tipo = "wifi"; Rssi = $rssi; Mbps = $(if ($wifi -match 'Link speed: (\d+)') { $Matches[1] } else { "?" }); Banda = $(if ($wifi -match 'Frequency: (\d+)') { if ([int]$Matches[1] -ge 5000) { "5 GHz" } else { "2,4 GHz" } } else { "?" })
+            Calidad = $(if ($rssi -ge -55) { "excelente" } elseif ($rssi -ge -67) { "buena" } elseif ($rssi -ge -75) { "regular (puede cortar en HD)" } else { "MALA: acercar el router o usar cable" }) }
+    } elseif ((& $sh "cat /sys/class/net/eth0/operstate 2>/dev/null") -eq 'up') {
+        $red = [pscustomobject]@{ Tipo = "cable"; Mbps = (& $sh 'cat /sys/class/net/eth0/speed 2>/dev/null') }
+    }
+    $m = Medir-Box $Adb $Dev 2
+    [pscustomobject]@{
+        Modelo = (& $sh "getprop ro.product.model"); Android = (& $sh "getprop ro.build.version.release"); Sdk = (& $sh "getprop ro.build.version.sdk")
+        RamLibreMb = [math]::Round((& $kb 'MemAvailable') / 1024); RamTotalMb = [math]::Round((& $kb 'MemTotal') / 1024)
+        Almacenamiento = $alm; Temperaturas = $temps; Red = $red; CpuPct = $m.CpuPct; Nucleos = $m.Nucleos
+    }
 }

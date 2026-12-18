@@ -8,6 +8,8 @@
 #   optimizar.bat 192.168.1.50 --modo-seguro            -> ignora perfiles (solo lo básico, sin root)
 #   optimizar.bat --reintentar            -> lista las corridas con pasos fallidos y reintenta solo esos pasos
 #   Opcionales: --caja-android "Android 12" --caja-ram "4 GB" --caja-almacenamiento "64 GB"  (lo que dice la caja, para el informe)
+#   Lo usa la app de ventanas ("optiTECH TV Box.bat"): --app (mensajes y preguntas en la ventana)
+#     y --corrida <carpeta de salida> (reintentar lo que falló en esa corrida).
 #
 # REGLAS FIJAS (no se pueden desactivar):
 #   - Siempre empieza con el DIAGNÓSTICO (solo lectura) y muestra el plan antes de cambiar algo.
@@ -25,27 +27,25 @@ $ErrorActionPreference = "Continue"
 $Raiz = Split-Path -Parent $MyInvocation.MyCommand.Path
 $argv = @($args)
 
-# ---------------------------------------------------------------- utilidades de pantalla
-function Titulo($t) { Write-Host ""; Write-Host ("=" * 70) -ForegroundColor DarkCyan; Write-Host "  $t" -ForegroundColor Cyan; Write-Host ("=" * 70) -ForegroundColor DarkCyan }
-function Ok($t)    { Write-Host "  [OK] $t" -ForegroundColor Green }
-function Aviso($t) { Write-Host "  [!]  $t" -ForegroundColor Yellow }
-function Mal($t)   { Write-Host "  [X]  $t" -ForegroundColor Red }
-function Info($t)  { Write-Host "       $t" }
-function Preguntar([string]$t) {
-    for ($intento = 0; $intento -lt 5; $intento++) {
-        $r = Read-Host "  $t (S/N)"
-        if ($null -eq $r) { return $false }          # sin teclado / entrada cortada: se toma como NO
-        $r = $r.Trim().ToLower()
-        if ($r -in 's','si','sí','y') { return $true }
-        if ($r -in 'n','no') { return $false }
-        Write-Host "  Respondé S (sí) o N (no)." -ForegroundColor Yellow
-    }
-    return $false
+# ---------------------------------------------------------------- utilidades de pantalla (consola o app: lib\ui.ps1)
+function Titulo($t) { UI-Log 'TITULO' $t }
+function Ok($t)    { UI-Log 'OK' $t }
+function Aviso($t) { UI-Log 'AVISO' $t }
+function Mal($t)   { UI-Log 'MAL' $t }
+function Info($t)  { UI-Log 'INFO' $t }
+# S/N sin valor por defecto (sin teclado / entrada cortada: NO). En la app: ventana de confirmación.
+function Preguntar([string]$t) { UI-Preguntar $t }
+# Empieza un módulo del plan (la app lo marca EN CURSO).
+function Modulo([string]$id, [string]$t) { Titulo $t; UI-Evento 'modulo' ([pscustomobject]@{ Id = $id }) }
+function Salir([int]$codigo) {
+    try { Stop-Transcript | Out-Null } catch {}
+    UI-Evento 'fin' ([pscustomobject]@{ Codigo = $codigo; Carpeta = $script:Out; Informe = $script:Informe; Restaurar = $script:Rest; EstadoRuta = $script:EstadoRuta })
+    exit $codigo
 }
-function Salir([int]$codigo) { try { Stop-Transcript | Out-Null } catch {}; exit $codigo }
 
 # ---------------------------------------------------------------- argumentos
 $Ip = ""; $Puerto = 5555; $PerfilArg = ""; $SoloDiag = $false; $ModoSeguro = $false; $ModoReintentar = $false; $Reintento = $null
+$App = $false; $CorridaArg = ""; $Out = ""; $Informe = ""; $Rest = ""; $EstadoRuta = ""
 $CajaAndroid = ""; $CajaRam = ""; $CajaAlm = ""
 for ($i = 0; $i -lt $argv.Count; $i++) {
     $a = [string]$argv[$i]
@@ -54,6 +54,8 @@ for ($i = 0; $i -lt $argv.Count; $i++) {
     elseif ($a -match '^--?(diagnostico|solo-diagnostico|SoloDiagnostico)$') { $SoloDiag = $true }
     elseif ($a -match '^--?modo-seguro$') { $ModoSeguro = $true }
     elseif ($a -match '^--?reintentar$') { $ModoReintentar = $true }
+    elseif ($a -match '^--?app$') { $App = $true }
+    elseif ($a -match '^--?corrida$') { $i++; $CorridaArg = [string]$argv[$i] }
     elseif ($a -match '^--?caja-android$') { $i++; $CajaAndroid = [string]$argv[$i] }
     elseif ($a -match '^--?caja-ram$') { $i++; $CajaRam = [string]$argv[$i] }
     elseif ($a -match '^--?caja-almacenamiento$') { $i++; $CajaAlm = [string]$argv[$i] }
@@ -61,6 +63,8 @@ for ($i = 0; $i -lt $argv.Count; $i++) {
     elseif ($a -match '^\d{1,3}(\.\d{1,3}){3}(:\d+)?$') { $Ip = $a }
     else { Write-Host "Opción desconocida: $a (usá --ayuda)" -ForegroundColor Yellow }
 }
+# --app solo tiene sentido dentro de la app de ventanas (ella crea $global:TroyaUI); desde la consola se ignora.
+if ($App -and -not $global:TroyaUI) { $App = $false }
 if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
 
 # ---------------------------------------------------------------- herramientas y marca
@@ -69,44 +73,29 @@ if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
 $Adb = Buscar-Adb
 $ApkSmartTube = Join-Path $Raiz "herramientas\apks\smarttube.apk"
 $ApkFLauncher = Join-Path $Raiz "herramientas\apks\flauncher-0.18.0.apk"
-$Marca = [ordered]@{ nombre = "Optimizador TV Box"; fondo = "fondo.png"; paquete_perfil = "para_crear_perfil.zip"; zona_horaria = "America/Argentina/Buenos_Aires" }
+$Marca = [ordered]@{ nombre = "optiTECH TV Box"; fondo = "fondo.png"; paquete_perfil = "para_crear_perfil.zip"; zona_horaria = "America/Argentina/Buenos_Aires" }
 $fm = Join-Path $Raiz "marca\marca.json"
 if (Test-Path $fm) { try { $j = Get-Content -Raw -Encoding UTF8 $fm | ConvertFrom-Json; foreach ($p in $j.PSObject.Properties) { if ($p.Value) { $Marca[$p.Name] = $p.Value } } } catch { Aviso "marca\marca.json tiene un error de formato: se ignora." } }
 $Fondo = Join-Path $Raiz ("marca\" + $Marca.fondo)
 
-Titulo "$($Marca.nombre) - Optimizador de TV Box"
+Titulo $(if ($Marca.nombre -eq "optiTECH TV Box") { "optiTECH TV Box by Troya Tech" } else { "$($Marca.nombre) - optiTECH TV Box by Troya Tech" })
 Info "Este programa NUNCA borra juegos, ROMs ni partidas, y no toca la tarjeta de memoria."
 Info "Primero revisa el equipo sin cambiar nada. Antes de cada cambio te pregunta."
 if (-not $Adb) {
     Mal "No encuentro la herramienta adb (carpeta herramientas\platform-tools)."
     Info "Solución: con internet, ejecutá descargas.bat una vez. Si estás en un pendrive, copiá la carpeta completa de nuevo."
-    Read-Host "  Apretá Enter para salir"; exit 1
+    if (-not $App) { [void](Read-Host "  Apretá Enter para salir") }
+    Salir 1
 }
 
 # ---------------------------------------------------------------- ayuda si no conecta (mismos pasos que GUIA_TECNICOS.html)
 function Mostrar-AyudaConexion {
     Titulo "No pude conectar con el TV Box: hagamos esto"
-    Write-Host "  PASO 1. Activar la depuración en el box (con el control)" -ForegroundColor Cyan
-    Info "1) Abrí Ajustes (el engranaje). Si ves un menú simple, buscá 'Más ajustes' o 'Avanzado'."
-    Info "2) Entrá a 'Acerca de' o 'Información'."
-    Info "   (En Android TV: Ajustes > Preferencias del dispositivo > Información.)"
-    Info "3) Bajá hasta 'Número de compilación' o 'Compilación' y apretá OK 7 veces,"
-    Info "   hasta que diga 'Ya sos desarrollador'."
-    Info "4) Volvé atrás, entrá a 'Opciones de desarrollador' y activá 'Depuración USB'."
-    Info "   Si aparece, activá también 'Depuración por red' o 'ADB por red'."
-    Write-Host ""
-    Write-Host "  PASO 2. Encontrar la IP del box" -ForegroundColor Cyan
-    Info "- Ajustes > Red > tocá el Wi-Fi conectado > 'Dirección IP'. O Acerca de > Estado."
-    Info "- Es algo como 192.168.1.50."
-    $redes = @(Get-SubredesLocales)
-    if ($redes.Count) { Info "- Tiene que empezar igual que esta PC: $(($redes | ForEach-Object { $_ + 'xxx' }) -join ' o ')" }
-    Info "- Si ves 'IP estática' con un número cargado, ese no sirve: dejá la red en automático (DHCP)."
-    Write-Host ""
-    Write-Host "  PASO 3. Revisá" -ForegroundColor Cyan
-    Info "- La PC y el box en el MISMO Wi-Fi o router (no en la red de 'invitados')."
-    Info "- El box encendido, no en reposo."
-    Info "- Cuando vuelva a intentar, MIRÁ LA TV y aceptá 'Permitir depuración' con el control."
-    Write-Host ""
+    foreach ($bloque in (Textos-AyudaConexion)) {
+        Write-Host "  $($bloque.Titulo)" -ForegroundColor Cyan
+        $n = 0; foreach ($l in $bloque.Lineas) { $n++; Info "$n) $l" }
+        Write-Host ""
+    }
     Info "Más detalle, según el tipo de box: GUIA_TECNICOS.html (opción 4 del menú)."
     Write-Host ""
 }
@@ -117,7 +106,13 @@ function Ya-LoHiciste {
 }
 
 # ---------------------------------------------------------------- reintentar (INICIAR.bat, opción 6): elegir la corrida
-if ($ModoReintentar) {
+if ($CorridaArg) {
+    # La app ya eligió la corrida (pantalla Conectar o Resultado > REINTENTAR)
+    $e = Leer-Estado (Join-Path $CorridaArg "estado.json")
+    if (-not $e) { Mal "No encuentro estado.json en $CorridaArg."; Salir 1 }
+    $Reintento = [pscustomobject]@{ Carpeta = $CorridaArg; Estado = $e }
+    if (-not $Ip -and $e.box.ip) { $Ip = [string]$e.box.ip; if ($e.box.puerto) { $Puerto = [int]$e.box.puerto } }
+} elseif ($ModoReintentar) {
     Titulo "Reintentar lo que falló en un box"
     $Reintento = Elegir-CorridaConFallas (Join-Path $Raiz "salida")
     if (-not $Reintento) { exit 0 }
@@ -126,6 +121,7 @@ if ($ModoReintentar) {
 }
 
 # ---------------------------------------------------------------- IP
+if ($App -and -not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) { Mal "Falta la IP del box."; Salir 1 }
 while (-not ($Ip -match '^\d{1,3}(\.\d{1,3}){3}$')) {
     Write-Host ""
     Info "¿Cuál es la IP del TV Box? La ves en el box: Ajustes > Red (o Acerca de > Estado). Ejemplo: 192.168.1.50"
@@ -141,58 +137,30 @@ $Dev = "${Ip}:$Puerto"
 
 function Sh([string]$cmd) { (& $Adb -s $Dev shell $cmd 2>$null | Out-String).Trim() }
 function Lista([string]$cmd) { @((Sh $cmd) -split "`n" | ForEach-Object { $_.Trim() -replace '^package:','' } | Where-Object { $_ }) }
-function EstadoAdb { $l = (& $Adb devices 2>$null) | Where-Object { $_ -match "^$([regex]::Escape($Dev))\s+(\S+)" }; if ($l) { ($l -split '\s+')[1] } else { "" } }
-function PuertoAbierto([string]$h, [int]$p) {
-    try { $c = New-Object System.Net.Sockets.TcpClient; $r = $c.BeginConnect($h, $p, $null, $null); $ok = $r.AsyncWaitHandle.WaitOne(3000) -and $c.Connected; $c.Close(); $ok } catch { $false }
-}
-
 # ---------------------------------------------------------------- conexión (con ayuda ante cada error)
 function Conectar {
     Titulo "Conectando con el box ($Dev)"
-    & $Adb start-server *> $null
-    if (-not (PuertoAbierto $Ip $Puerto)) {
-        $responde = Test-Connection -ComputerName $Ip -Count 2 -Quiet -ErrorAction SilentlyContinue
-        if (-not $responde) {
-            Mal "No encuentro ningún equipo en $Ip."
-            Info "1) Fijate que la PC y el box estén conectados al MISMO router/Wi-Fi."
-            Info "2) Revisá la IP en el box (Ajustes > Red). Puede cambiar si el box se reinició."
-            Info "3) Si el box está apagado o en reposo, encendelo y volvé a intentar."
-            return $false
+    $r = Probar-Conexion $Adb $Ip $Puerto 120
+    if ($r -eq 'ok') { Ok "Conectado."; return $true }
+    $t = Textos-ErrorConexion $r $Ip
+    Mal $t.Titulo
+    $n = 0; foreach ($l in $t.Lineas) { $n++; Info "$n) $l" }
+    UI-Evento 'error-conexion' ([pscustomobject]@{ Resultado = $r; Titulo = $t.Titulo; Lineas = $t.Lineas })
+    # Android 11+: "Depuración inalámbrica" con código de vinculación (solo en la consola)
+    if ($r -eq 'sin-adb' -and -not $App -and (Preguntar "¿El box muestra 'Depuración inalámbrica' con un CÓDIGO de vinculación?")) {
+        $pp = (Read-Host "  Escribí IP:PUERTO que aparece junto al código (ej. 192.168.1.50:37123)").Trim()
+        $cod = (Read-Host "  Escribí el código de 6 números").Trim()
+        & $Adb pair $pp $cod | Out-Host
+        $pc = (Read-Host "  Ahora escribí el PUERTO de conexión que muestra la pantalla principal de 'Depuración inalámbrica' (ej. 41234)").Trim()
+        if ($pc -match '^\d+$') {
+            $script:Puerto = [int]$pc; $script:Dev = "${Ip}:$pc"
+            if ((Probar-Conexion $Adb $Ip ([int]$pc) 120) -eq 'ok') { Ok "Conectado."; return $true }
         }
-        Mal "El box responde, pero no tiene activada la 'depuración por red' (ADB)."
-        Info "Activala así (detalle con fotos en GUIA_TECNICOS.html):"
-        Info "  a) Ajustes > Preferencias del dispositivo > Información (o 'Acerca de')."
-        Info "  b) Tocá 7 veces 'Compilación' / 'Número de compilación' hasta que diga 'Ya sos desarrollador'."
-        Info "  c) Volvé a Ajustes > Opciones de desarrollador y activá 'Depuración USB' y, si existe, 'Depuración por red / ADB por red'."
-        Info "  d) En Android 11 o más nuevo puede aparecer 'Depuración inalámbrica' con código de vinculación."
-        if (Preguntar "¿El box muestra 'Depuración inalámbrica' con un CÓDIGO de vinculación?") {
-            $pp = (Read-Host "  Escribí IP:PUERTO que aparece junto al código (ej. 192.168.1.50:37123)").Trim()
-            $cod = (Read-Host "  Escribí el código de 6 números").Trim()
-            & $Adb pair $pp $cod | Out-Host
-            $pc = (Read-Host "  Ahora escribí el PUERTO de conexión que muestra la pantalla principal de 'Depuración inalámbrica' (ej. 41234)").Trim()
-            if ($pc -match '^\d+$') { $script:Puerto = [int]$pc; $script:Dev = "${Ip}:$pc" }
-        } else { return $false }
     }
-    & $Adb connect $Dev | Out-Null
-    $avisado = $false
-    for ($i = 0; $i -lt 30; $i++) {
-        $e = EstadoAdb
-        if ($e -eq "device") { Ok "Conectado."; return $true }
-        if ($e -eq "unauthorized" -and -not $avisado) {
-            Aviso "MIRÁ LA TV: tiene que aparecer el cartel '¿Permitir depuración USB?'."
-            Info "Marcá 'Permitir siempre desde esta computadora' y elegí 'Aceptar' con el control. Te espero hasta 2 minutos..."
-            $avisado = $true
-        }
-        if ($e -eq "offline" -or -not $e) { & $Adb disconnect $Dev *> $null; & $Adb connect $Dev *> $null }
-        Start-Sleep 4
-    }
-    Mal "No se pudo autorizar la conexión."
-    Info "Si el cartel nunca apareció: en Opciones de desarrollador desactivá y volvé a activar 'Depuración USB',"
-    Info "y tocá 'Revocar autorizaciones de depuración USB'. Si sigue igual, reiniciá el box."
-    Info "Si apretaste 'Cancelar' por error, volvé a intentar: el cartel vuelve a salir."
     return $false
 }
 while (-not (Conectar)) {
+    if ($App) { Salir 1 }    # la app muestra la ayuda en su pantalla
     Mostrar-AyudaConexion
     [void](Ya-LoHiciste)
     # Volver a intentar: la IP puede haber cambiado
@@ -229,12 +197,22 @@ if ($Reintento) {
     }
 }
 
+# ---------------------------------------------------------------- medición ANTES (temperatura y CPU en reposo, RAM libre)
+$MedAntes = $null
+if ($Reintento -and $Reintento.Estado.mediciones -and $Reintento.Estado.mediciones.antes) { $MedAntes = $Reintento.Estado.mediciones.antes }
+else {
+    $MedAntes = Medir-Box $Adb $Dev 3
+    Info ("Medición inicial: temperatura {0}, CPU en reposo {1}, RAM libre {2}." -f $(if ($null -ne $MedAntes.TempC) { "$($MedAntes.TempC) °C" } else { "(no informa)" }), $(if ($null -ne $MedAntes.CpuPct) { "$($MedAntes.CpuPct) %" } else { "?" }), $(if ($MedAntes.RamLibreMb) { "$($MedAntes.RamLibreMb) MB" } else { "?" }))
+}
+UI-Evento 'medicion' ([pscustomobject]@{ Cuando = 'antes'; Datos = $MedAntes })
+
 # ---------------------------------------------------------------- carpeta de salida (en un reintento, la misma de esa corrida)
 $modelo = Sh "getprop ro.product.model"; if (-not $modelo) { $modelo = "box" }
 $Out = if ($Reintento) { $Reintento.Carpeta } else { Join-Path $Raiz ("salida\" + ($modelo -replace '[^\w\-]','_') + "_" + (Get-Date -Format "yyyyMMdd_HHmmss")) }
 $Bk = Join-Path $Out "backup"
 New-Item -ItemType Directory -Force (Join-Path $Out "informe"), (Join-Path $Bk "apks") | Out-Null
-Start-Transcript -Path (Join-Path $Out "log.txt") -Append:([bool]$Reintento) | Out-Null
+if ($App) { $global:TroyaUI.LogFile = Join-Path $Out "log.txt"; if ($Reintento) { Add-Content -Encoding UTF8 $global:TroyaUI.LogFile "`r`n===== Reintento del $(Get-Date -Format 'yyyy-MM-dd HH:mm') =====" } }
+else { Start-Transcript -Path (Join-Path $Out "log.txt") -Append:([bool]$Reintento) | Out-Null }
 $EstadoRuta = Join-Path $Out "estado.json"
 $Estado = $null; $aReintentar = @()
 function Ruta-Relativa([string]$p) { $r = $Raiz.TrimEnd('\') + '\'; if ($p.StartsWith($r, [StringComparison]::OrdinalIgnoreCase)) { $p.Substring($r.Length) } else { $p } }
@@ -246,6 +224,7 @@ if (-not $Reintento) {
     if (-not $diag -or -not $diag.Carpeta) { Mal "El diagnóstico falló. No se hizo ningún cambio."; Salir 1 }
     $Informe = $diag.Carpeta
     Ok "Informe técnico y del cliente en: $Informe"
+    UI-Evento 'diagnostico' ([pscustomobject]@{ Informe = $Informe; Carpeta = $Out })
 
     # Backup de estado (antes de cualquier cambio)
     $todos = Lista "pm list packages -u"; $desh = Lista "pm list packages -d"; $sist = Lista "pm list packages -s"
@@ -332,10 +311,14 @@ $tocados = New-Object System.Collections.Generic.List[string]
 function Marcar([string]$id, [string]$valor, [string]$detalle = "", [string]$err = "") {
     if (-not $script:Estado) { return }
     [void](Set-Paso $script:Estado $id $valor $detalle $err); $script:tocados.Add($id)
+    UI-Evento 'paso' ([pscustomobject]@{ Id = $id; Nombre = (Nombre-Paso $id); Estado = $valor; Detalle = $detalle; Error = $err })
     try { Guardar-Estado $script:Estado $script:EstadoRuta } catch { Aviso "No pude guardar estado.json: $($_.Exception.Message)" }
 }
 # En una corrida normal corren todos los pasos; en un reintento, solo los que fallaron o quedaron sin terminar.
 function Paso([string]$id) { (-not $Reintento) -or ($aReintentar -contains $id) }
+# Módulos elegidos en la app (pantalla Diagnóstico y plan). En la consola: todos ($null).
+$Elegidos = $null
+function Elegido([string]$m) { ($null -eq $script:Elegidos) -or ($script:Elegidos -contains $m) }
 
 # ---------------------------------------------------------------- protección
 $prot = Get-Content -Encoding UTF8 (Join-Path $Raiz "listas\proteger.txt") | Where-Object { $_ -and -not $_.StartsWith('#') }
@@ -392,7 +375,21 @@ if (-not $Reintento) {
     if ($ocultar.Count) { Info "     y ocultar en FLauncher: $(($ocultar | ForEach-Object { $_.paquete }) -join ', ')" }
     if ($localProp) { Info "5. Quitar el video/animación de arranque con /data/local.prop (reversible)." }
     Info "Al final: reinicio y verificación. Todo queda en: $Out"
-    if (-not (Preguntar "¿Empezamos con el plan? Te voy a preguntar antes de cada paso")) { Ok "No se cambió nada."; Salir 0 }
+    if ($App) {
+        # La app muestra el diagnóstico y los módulos con casillas; el botón EJECUTAR es la confirmación del plan.
+        $mods = @(
+            [pscustomobject]@{ Id = 'ajustes'; Nombre = 'Velocidad'; Desc = "animaciones $($ajustes.animaciones)x, hora y zona automáticas"; Tag = 'RECOMENDADO'; Marcado = $true; Disponible = $true; Motivo = '' }
+            [pscustomobject]@{ Id = 'desinstalar'; Nombre = 'Limpieza'; Desc = $(if ($aDesinstalar.Count) { "quitar $($aDesinstalar.Count) app$(if ($aDesinstalar.Count -ne 1) {'s'}) basura con backup" } else { "no hay apps basura conocidas" }); Tag = 'RECOMENDADO'; Marcado = [bool]$aDesinstalar.Count; Disponible = [bool]$aDesinstalar.Count; Motivo = ''; Apps = @($aDesinstalar | ForEach-Object { "$($_.paquete): $($_.que_es)" }) }
+            [pscustomobject]@{ Id = 'smarttube'; Nombre = 'SmartTube'; Desc = $(if ($smartOk) { "YouTube liviano para TV" } elseif ($todos -contains 'org.smarttube.stable') { "ya está instalado" } else { "falta el APK (descargas.bat)" }); Tag = 'RECOMENDADO'; Marcado = $smartOk; Disponible = $smartOk; Motivo = '' }
+            [pscustomobject]@{ Id = 'flauncher'; Nombre = 'FLauncher + fondo'; Desc = $(if ($flOk) { "sin la animación que recalienta" } else { "falta el APK (descargas.bat)" }); Tag = 'OPCIONAL'; Marcado = $false; Disponible = $flOk; Motivo = '' }
+            [pscustomobject]@{ Id = 'arranque'; Nombre = 'Arranque sin video'; Desc = $(if ($localProp) { "necesita root, reversible" } elseif ($tieneRoot) { "no aplica en este box" } else { "necesita root y perfil del box" }); Tag = 'ROOT'; Marcado = $localProp; Disponible = $localProp; Motivo = '' }
+        )
+        $resp = UI-EsperarRespuesta 'plan' ([pscustomobject]@{ Informe = $Informe; Carpeta = $Out; Perfil = $(if ($Perfil) { $Perfil.nombre } else { "" }); Seguro = $Seguro; Modulos = $mods; Box = $IdBox; Ip = $Ip })
+        $Elegidos = @($resp | Where-Object { $_ })
+        if (-not $Elegidos.Count) { Ok "No se cambió nada."; Salir 0 }
+        Info "Módulos elegidos: $($Elegidos -join ', ')"
+    }
+    elseif (-not (Preguntar "¿Empezamos con el plan? Te voy a preguntar antes de cada paso")) { Ok "No se cambió nada."; Salir 0 }
 
     # Desde acá cada paso queda registrado en estado.json (para "Reintentar solo lo que falló").
     $Estado = [pscustomobject]@{
@@ -402,21 +399,24 @@ if (-not $Reintento) {
             perfil = $PerfilRuta; root = [bool]$diag.Root; launcher_original = [string]$diag.Launcher
             desinstalar = @($aDesinstalar | ForEach-Object { [pscustomobject]@{ paquete = $_.paquete; que_es = $_.que_es } })
         }
+        mediciones = [pscustomobject]@{ antes = $MedAntes; despues = $null; apps_basura_antes = $aDesinstalar.Count; apps_basura_despues = $null }
         pasos = @()
     }
-    [void](Set-Paso $Estado 'ajustes' 'PENDIENTE')
-    foreach ($x in $aDesinstalar) { [void](Set-Paso $Estado "desinstalar:$($x.paquete)" 'PENDIENTE') }
-    if ($smartOk) { [void](Set-Paso $Estado 'smarttube' 'PENDIENTE') }
-    if ($flOk) { [void](Set-Paso $Estado 'flauncher' 'PENDIENTE') }
-    if ($localProp) { [void](Set-Paso $Estado 'arranque' 'PENDIENTE') }
+    if (Elegido 'ajustes') { [void](Set-Paso $Estado 'ajustes' 'PENDIENTE') }
+    if (Elegido 'desinstalar') { foreach ($x in $aDesinstalar) { [void](Set-Paso $Estado "desinstalar:$($x.paquete)" 'PENDIENTE') } }
+    if ($smartOk -and (Elegido 'smarttube')) { [void](Set-Paso $Estado 'smarttube' 'PENDIENTE') }
+    if ($flOk -and (Elegido 'flauncher')) { [void](Set-Paso $Estado 'flauncher' 'PENDIENTE') }
+    if ($localProp -and (Elegido 'arranque')) { [void](Set-Paso $Estado 'arranque' 'PENDIENTE') }
     [void](Set-Paso $Estado 'reinicio' 'PENDIENTE')
     Guardar-Estado $Estado $EstadoRuta
+    UI-Evento 'estado' ([pscustomobject]@{ Estado = $Estado; Ruta = $EstadoRuta })
 } else {
     Titulo "Se va a reintentar"
     foreach ($p in @($Estado.pasos | Where-Object { $aReintentar -contains $_.id })) { Info "- $($p.nombre)$(if ($p.error) { ' (antes: ' + $p.error + ')' })" }
     if (-not (Preguntar "¿Seguimos? Te voy a preguntar antes de cada paso")) { Ok "No se cambió nada."; Salir 0 }
     $Estado.reintentos = [int]$Estado.reintentos + 1; $Estado.terminado = $false
     Guardar-Estado $Estado $EstadoRuta
+    UI-Evento 'estado' ([pscustomobject]@{ Estado = $Estado; Ruta = $EstadoRuta; Reintentar = $aReintentar })
 }
 
 # ---------------------------------------------------------------- root: confirmarlo ANTES de cualquier paso que lo use
@@ -428,6 +428,7 @@ $rootNegado = $false
 $sqlitePlan = $sqlite; $ocultarPlan = @($ocultar); $localPropPlan = $localProp
 $pasosConRoot = 'flauncher', 'flauncher_resaltado', 'flauncher_fondo', 'flauncher_favoritos', 'flauncher_ocultar', 'arranque'
 $necesitaRoot = $tieneRoot -and ((-not $Reintento) -or @($aReintentar | Where-Object { $pasosConRoot -contains $_ }).Count)
+if ($null -ne $Elegidos -and -not ((Elegido 'flauncher') -or ((Elegido 'arranque') -and $localProp))) { $necesitaRoot = $false; $tieneRoot = $false }   # en la app: solo si un módulo elegido lo usa
 if ($necesitaRoot) {
     Titulo "Permiso de root"
     if (-not (Confirmar-Root $Adb $Dev)) {
@@ -457,8 +458,8 @@ $Limp = Join-Path $Informe "limpieza.txt"
 function Anotar([string]$s) { Add-Content -Encoding UTF8 $Limp $s }
 
 # ---------------------------------------------------------------- 4. ajustes
-if (Paso 'ajustes') {
-    Titulo "Ajustes"
+if ((Paso 'ajustes') -and (Elegido 'ajustes')) {
+    Modulo 'ajustes' "Ajustes"
     foreach ($k in "window_animation_scale","transition_animation_scale","animator_duration_scale") { Sh "settings put global $k $($ajustes.animaciones)" | Out-Null; $v = if ($orig[$k] -and $orig[$k] -ne 'null') { $orig[$k] } else { "1" }; $restL.Add("%ADB% -s %DEV% shell settings put global $k $v") }
     if ($ajustes.hora_automatica) { Sh "settings put global auto_time 1" | Out-Null }
     if ($ajustes.zona_horaria -and (Sh "getprop persist.sys.timezone") -ne $ajustes.zona_horaria) {
@@ -481,8 +482,8 @@ if (Paso 'ajustes') {
 }
 
 # ---------------------------------------------------------------- 5. desinstalar apps basura de usuario
-if ($aDesinstalar.Count) {
-    Titulo "Quitar apps basura de usuario"
+if ($aDesinstalar.Count -and (Elegido 'desinstalar')) {
+    Modulo 'desinstalar' "Quitar apps basura de usuario"
     $aDesinstalar | ForEach-Object { Info "- $($_.paquete): $($_.que_es)" }
     if (Preguntar "¿Desinstalar estas $($aDesinstalar.Count) apps? (antes se guarda una copia de cada una)") {
         foreach ($x in $aDesinstalar) {
@@ -504,9 +505,9 @@ if ($aDesinstalar.Count) {
 }
 
 # ---------------------------------------------------------------- 6. SmartTube
-$hacerSt = if ($Reintento) { Paso 'smarttube' } else { $smartOk }
+$hacerSt = if ($Reintento) { Paso 'smarttube' } else { $smartOk -and (Elegido 'smarttube') }
 if ($hacerSt) {
-    Titulo "SmartTube"
+    Modulo 'smarttube' "SmartTube"
     if ($todos -contains 'org.smarttube.stable') { Ok "SmartTube ya está instalado."; Marcar 'smarttube' 'OK' "ya estaba instalado" }
     elseif (-not (Test-Path $ApkSmartTube)) { Mal "Falta el APK de SmartTube (herramientas\apks\smarttube.apk). Ejecutá descargas.bat."; Marcar 'smarttube' 'FALLÓ' "" "falta herramientas\apks\smarttube.apk" }
     elseif (Preguntar "¿Instalar SmartTube (YouTube para TV sin publicidad)?") {
@@ -536,11 +537,11 @@ function SqlFLauncher([string]$sql) {
     return (Texto-Error $r)
 }
 # Corrida normal: todo el bloque. Reintento: el bloque entero si falló la instalación, o solo los ajustes que fallaron.
-$flTodo = if ($Reintento) { Paso 'flauncher' } else { $flOk }
+$flTodo = if ($Reintento) { Paso 'flauncher' } else { $flOk -and (Elegido 'flauncher') }
 $flSub = @(if ($Reintento) { $aReintentar | Where-Object { $_ -like 'flauncher_*' } })
 function SubPasoFl([string]$id) { $flTodo -or ($flSub -contains $id) }
 if ($flTodo -or $flSub.Count) {
-    Titulo "FLauncher (launcher alternativo)"
+    Modulo 'flauncher' "FLauncher (launcher alternativo)"
     $flSigue = $false
     if ($flTodo) {
         if (-not $flOk) { Mal "Falta el APK de FLauncher (herramientas\apks). Ejecutá descargas.bat."; Marcar 'flauncher' 'FALLÓ' "" "falta herramientas\apks\flauncher-0.18.0.apk" }
@@ -660,8 +661,8 @@ if ($flTodo -or $flSub.Count) {
 
 # ---------------------------------------------------------------- 8. animación de arranque (solo perfil + root)
 $lpAplicado = $false
-if ($localProp -and (Paso 'arranque')) {
-    Titulo "Animación / video de arranque"
+if ($localProp -and (Paso 'arranque') -and (Elegido 'arranque')) {
+    Modulo 'arranque' "Animación / video de arranque"
     Info "Se crea /data/local.prop con: $($Perfil.sin_animacion_arranque.local_prop -join ' y ')"
     Info "Resultado: pantalla negra sin música hasta el menú. No toca /system. Se revierte borrando ese archivo."
     if (Preguntar "¿Quitar la animación de arranque?") {
@@ -691,14 +692,14 @@ if ($localProp -and (Paso 'arranque')) {
         }
         Guardar-Restaurar
     } else { Marcar 'arranque' 'SALTEADO' "respondiste N" }
-} elseif ($localPropPlan -and $rootNegado -and (Paso 'arranque')) {
+} elseif ($localPropPlan -and $rootNegado -and (Paso 'arranque') -and (Elegido 'arranque')) {
     Aviso "Animación de arranque: no se hizo ($ErrSinRoot)."
     Marcar 'arranque' 'FALLÓ' "" $ErrSinRoot
 }
 
 # ---------------------------------------------------------------- 9. reinicio y verificación
 if ((-not $Reintento) -or (Paso 'reinicio') -or $lpAplicado) {
-    Titulo "Reinicio y verificación"
+    Modulo 'reinicio' "Reinicio y verificación"
     if (Preguntar "¿Reiniciar el box ahora para verificar que todo quedó bien?") {
         & $Adb -s $Dev reboot | Out-Null; Start-Sleep 15; $ok = $false
         for ($i = 0; $i -lt 40; $i++) { & $Adb connect $Dev *> $null; if ((Sh "getprop sys.boot_completed") -eq "1") { $ok = $true; break }; Start-Sleep 5 }
@@ -729,6 +730,24 @@ if (-not $Reintento) {
     }
 }
 
+# ---------------------------------------------------------------- medición DESPUÉS (lo mismo que al principio, medido de nuevo)
+$MedDespues = $null; $basuraDespues = $null
+if ((Probar-Conexion $Adb $Ip $Puerto 20) -eq 'ok') {
+    Titulo "Medición final"
+    $MedDespues = Medir-Box $Adb $Dev 3
+    $ahoraPk = Lista "pm list packages -u"
+    $basuraTotal = if ($Reintento -and $ctx.desinstalar) { @($ctx.desinstalar) } else { @($aDesinstalar) }
+    $basuraDespues = @($basuraTotal | Where-Object { $ahoraPk -contains $_.paquete }).Count
+    $fmt = { param($m) "temperatura $(if ($null -ne $m.TempC) { "$($m.TempC) °C" } else { '?' }), CPU en reposo $(if ($null -ne $m.CpuPct) { "$($m.CpuPct) %" } else { '?' }), RAM libre $(if ($m.RamLibreMb) { "$($m.RamLibreMb) MB" } else { '?' })" }
+    Info "Antes  : $(& $fmt $MedAntes)"
+    Info "Después: $(& $fmt $MedDespues)"
+    if ($Estado) {
+        if (-not $Estado.mediciones) { $Estado | Add-Member -NotePropertyName mediciones -NotePropertyValue ([pscustomobject]@{ antes = $MedAntes; despues = $null; apps_basura_antes = $basuraTotal.Count; apps_basura_despues = $null }) -Force }
+        $Estado.mediciones.despues = $MedDespues; $Estado.mediciones.apps_basura_despues = $basuraDespues
+    }
+    UI-Evento 'medicion' ([pscustomobject]@{ Cuando = 'despues'; Datos = $MedDespues; BasuraAntes = $(if ($Estado -and $Estado.mediciones) { $Estado.mediciones.apps_basura_antes } else { $basuraTotal.Count }); BasuraDespues = $basuraDespues })
+} else { Aviso "No pude volver a conectar con el box para la medición final." }
+
 # ---------------------------------------------------------------- fin
 Guardar-Restaurar
 # Pasos que no se llegaron a ejecutar porque en esta corrida no aplicaban (no quedan como "sin terminar")
@@ -739,6 +758,7 @@ if ($Estado) {
     }
     $Estado.terminado = $true
     Guardar-Estado $Estado $EstadoRuta
+    UI-Evento 'estado' ([pscustomobject]@{ Estado = $Estado; Ruta = $EstadoRuta })
 }
 & (Join-Path $Raiz "lib\diagnostico.ps1") -RegenerarHtml $Informe | Out-Null
 Titulo "Terminado"
@@ -753,6 +773,6 @@ if ($fallas.Count) {
     Info "Para reintentar solo eso: INICIAR.bat > opción 6 (o conectá de nuevo este box con la opción 1)."
     Info "Si desactivás la depuración ahora, para reintentar vas a tener que volver a activarla en el box."
 }
-# Seguridad: ofrecer desactivar la depuración (por defecto Sí)
-if (Ofrecer-DesactivarDepuracion $Adb $Dev) { Anotar "Se desactivó la depuración (ADB) para que nadie pueda controlar el equipo por la red."; & (Join-Path $Raiz "lib\diagnostico.ps1") -RegenerarHtml $Informe | Out-Null }
+# Seguridad: ofrecer desactivar la depuración (por defecto Sí). En la app es el bloque DESACTIVAR DEPURACIÓN de la pantalla Resultado.
+if (-not $App -and (Ofrecer-DesactivarDepuracion $Adb $Dev)) { Registrar-DepuracionDesactivada $Informe }
 Salir 0

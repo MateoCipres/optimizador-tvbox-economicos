@@ -1,6 +1,8 @@
 ﻿# Menú de HERRAMIENTAS para técnicos (Windows PowerShell 5.1, portable, sin instalar nada en la PC).
 # Usa solo herramientas oficiales y de código abierto: adb (Google) y scrcpy (Genymobile, Apache 2.0).
 # Uso: INICIAR.bat -> opción 2, o: powershell -ExecutionPolicy Bypass -File herramientas.ps1 [IP]
+# La app de ventanas (optiTECH TV Box.bat) carga este archivo con $HerramientasSinMenu = $true para usar las
+# mismas funciones (sin el menú de consola).
 
 $ErrorActionPreference = "Continue"
 $Raiz = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -19,7 +21,10 @@ function Dev { "$($script:Ip):$Puerto" }
 function Sh([string]$c) { (& $Adb -s (Dev) shell $c 2>$null | Out-String).Trim() }
 function Pausa { [void](Read-Host "`n  Enter para volver al menú") }
 
-if (-not $Adb) { Write-Host "Falta herramientas\platform-tools\adb.exe. Con internet, ejecutá descargas.bat." -ForegroundColor Red; Pausa; exit 1 }
+if (-not $Adb) {
+    if ($HerramientasSinMenu) { UI-Log 'MAL' "Falta herramientas\platform-tools\adb.exe. Con internet, ejecutá descargas.bat."; return }
+    Write-Host "Falta herramientas\platform-tools\adb.exe. Con internet, ejecutá descargas.bat." -ForegroundColor Red; Pausa; exit 1
+}
 # scrcpy usa el MISMO adb (evita que dos versiones distintas de adb se peleen y corten la conexión)
 $env:ADB = $Adb
 
@@ -29,8 +34,8 @@ function Conectar-Box {
         & $Adb connect (Dev) *> $null
         $e = ((& $Adb devices) | Where-Object { $_ -match "^$([regex]::Escape((Dev)))\s+(\S+)" } | ForEach-Object { ($_ -split '\s+')[1] }) | Select-Object -First 1
         if ($e -eq 'device') { $script:Modelo = Sh "getprop ro.product.model"; return $true }
-        if ($e -eq 'unauthorized') { Write-Host "  Aceptá 'Permitir depuración' en la TV y volvé a intentar." -ForegroundColor Yellow }
-        else { Write-Host "  No puedo conectar con $($script:Ip). ¿Misma red? ¿Depuración activada?" -ForegroundColor Yellow }
+        if ($e -eq 'unauthorized') { UI-Log 'AVISO' "Aceptá 'Permitir depuración' en la TV y volvé a intentar." }
+        else { UI-Log 'AVISO' "No puedo conectar con $($script:Ip). ¿Misma red? ¿Depuración activada?" }
     }
     return $false
 }
@@ -48,13 +53,14 @@ function Elegir-O-Escribir {
 }
 function Necesita-Box {
     if ($script:Ip -and (Conectar-Box)) { return $true }
+    if ($HerramientasSinMenu) { if (-not $script:Ip) { UI-Log 'AVISO' "Primero conectá un box (pantalla CONECTAR)." }; return $false }
     Elegir-O-Escribir
     return [bool]($script:Ip -and $script:Modelo)
 }
 
 # ------------------------------------------------------------------ 1. scrcpy
 function Abrir-Scrcpy([switch]$Grabar, [switch]$PantallaApagada) {
-    if (-not $Scrcpy) { Write-Host "  Falta scrcpy (herramientas\scrcpy...). Con internet, ejecutá descargas.bat." -ForegroundColor Red; return }
+    if (-not $Scrcpy) { UI-Log 'MAL' "Falta scrcpy (herramientas\scrcpy...). Con internet, ejecutá descargas.bat."; return }
     if (-not (Necesita-Box)) { return }
     $sdk = [int](Sh "getprop ro.build.version.sdk")
     $a = @("-s", (Dev), "--stay-awake", "--window-title", "`"TV Box $($script:Ip) - $($script:Modelo)`"", "--max-fps", "60")
@@ -64,10 +70,10 @@ function Abrir-Scrcpy([switch]$Grabar, [switch]$PantallaApagada) {
         New-Item -ItemType Directory -Force $DirGrabaciones | Out-Null
         $f = Join-Path $DirGrabaciones ("{0}_{1}.mp4" -f ($script:Modelo -replace '[^\w\-]','_'), (Get-Date -Format "yyyyMMdd_HHmmss"))
         $a += "--record=`"$f`""
-        Write-Host "  Grabando en: $f  (se guarda al cerrar la ventana)" -ForegroundColor Cyan
+        UI-Log 'TEXTO' "  Grabando en: $f  (se guarda al cerrar la ventana)" 'Cyan'
     }
-    Write-Host "  Abriendo la pantalla del box... (cerrá la ventana para terminar)"
-    Write-Host "  Atajos: ver GUIA_TECNICOS.html > 'Ver y manejar el box'. Clic derecho = Atrás. Alt+O apaga la pantalla de la TV."
+    UI-Log 'TEXTO' "  Abriendo la pantalla del box... (cerrá la ventana para terminar)"
+    UI-Log 'TEXTO' "  Atajos: ver GUIA_TECNICOS.html > 'Ver y manejar el box'. Clic derecho = Atrás. Alt+O apaga la pantalla de la TV."
     Start-Process -FilePath $Scrcpy -ArgumentList $a -WorkingDirectory (Split-Path $Scrcpy) -WindowStyle Minimized
 }
 
@@ -120,7 +126,7 @@ function Control-Remoto {
         $k = $m[[string]$e.KeyCode]
         if ($k) { & $tecla $k; $e.Handled = $true; $e.SuppressKeyPress = $true }
     })
-    Write-Host "  Control remoto abierto (cerrá la ventana para volver al menú)."
+    if (-not $HerramientasSinMenu) { Write-Host "  Control remoto abierto (cerrá la ventana para volver al menú)." }
     [void]$f.ShowDialog()
 }
 
@@ -168,78 +174,59 @@ function Sacar-Captura([switch]$Silencioso) {
     & $Adb -s (Dev) pull /data/local/tmp/captura_pc.png $f *> $null
     Sh "rm /data/local/tmp/captura_pc.png" | Out-Null
     if (-not $Silencioso) {
-        if (Test-Path $f) { Write-Host "  [OK] Captura guardada: $f" -ForegroundColor Green; Write-Host "  (Videos de Netflix/YouTube pueden salir en negro: el box los muestra por un plano protegido.)" }
-        else { Write-Host "  No se pudo sacar la captura." -ForegroundColor Red }
+        if (Test-Path $f) { UI-Log 'OK' "Captura guardada: $f"; UI-Log 'INFO' "(Videos de Netflix/YouTube pueden salir en negro: el box los muestra por un plano protegido.)" }
+        else { UI-Log 'MAL' "No se pudo sacar la captura." }
     }
+    if (Test-Path $f) { return $f }
 }
 
 # ------------------------------------------------------------------ 6. estado
 function Estado-Box {
     if (-not (Necesita-Box)) { return }
-    $mem = Sh "cat /proc/meminfo"
-    $kb = { param($n) if ($mem -match "$n\:\s+(\d+)") { [int64]$Matches[1] } else { 0 } }
-    $tot = & $kb 'MemTotal'; $disp = & $kb 'MemAvailable'
+    $e = Leer-EstadoBox $Adb (Dev)
     Write-Host ""
-    Write-Host ("  Modelo      : {0}  (Android {1}, SDK {2})" -f $script:Modelo, (Sh "getprop ro.build.version.release"), (Sh "getprop ro.build.version.sdk"))
-    Write-Host ("  RAM         : {0:N0} MB libres de {1:N0} MB (lo que informa el sistema; algunos boxes lo falsean)" -f ($disp / 1024), ($tot / 1024))
-    Write-Host "  Almacenamiento:"; $vistos = @()
-    foreach ($linea in ((Sh "df /data /storage/* 2>/dev/null") -split "`n" | Select-Object -Skip 1)) {
-        $c = $linea.Trim() -split '\s+'
-        if ($c.Count -lt 6 -or $c[1] -notmatch '^\d+$') { continue }
-        $mp = $c[-1]
-        if ($mp -in '/storage', '/storage/emulated', '/storage/self' -or $vistos -contains $mp) { continue }
-        $vistos += $mp
-        $nombre = if ($mp -eq '/data') { "Memoria interna" } else { "Tarjeta / USB ($($mp -replace '^/storage/',''))" }
-        $tam = [double]$c[1] / 1MB; $lib = [double]$c[3] / 1MB
-        $col = if ($lib / [math]::Max($tam, 0.001) -lt 0.1) { 'Yellow' } else { 'Gray' }
-        Write-Host ("     {0,-28} {1,6:N1} GB libres de {2,6:N1} GB ({3})" -f $nombre, $lib, $tam, $c[4]) -ForegroundColor $col
+    Write-Host ("  Modelo      : {0}  (Android {1}, SDK {2})" -f $e.Modelo, $e.Android, $e.Sdk)
+    Write-Host ("  RAM         : {0:N0} MB libres de {1:N0} MB (lo que informa el sistema; algunos boxes lo falsean)" -f $e.RamLibreMb, $e.RamTotalMb)
+    Write-Host ("  CPU         : {0} % en uso, {1} núcleos activos" -f $e.CpuPct, $e.Nucleos)
+    Write-Host "  Almacenamiento:"
+    foreach ($a in $e.Almacenamiento) {
+        $col = if ($a.LibreGb / [math]::Max($a.TotalGb, 0.001) -lt 0.1) { 'Yellow' } else { 'Gray' }
+        Write-Host ("     {0,-28} {1,6:N1} GB libres de {2,6:N1} GB ({3})" -f $a.Nombre, $a.LibreGb, $a.TotalGb, $a.Uso) -ForegroundColor $col
     }
     Write-Host "  Temperatura:"
-    $zonas = Sh "for z in /sys/class/thermal/thermal_zone*; do echo `$(cat `$z/type 2>/dev/null) `$(cat `$z/temp 2>/dev/null); done"
-    $hay = $false
-    foreach ($l in ($zonas -split "`n")) {
-        $p = $l.Trim() -split '\s+'
-        if ($p.Count -ge 2 -and $p[-1] -match '^-?\d+$') {
-            $t = [double]$p[-1]; if ([math]::Abs($t) -gt 1000) { $t = $t / 1000 }
-            $color = if ($t -ge 85) { 'Red' } elseif ($t -ge 75) { 'Yellow' } else { 'Green' }
-            $txt = if ($t -ge 85) { "MUY CALIENTE: revisar ventilación / no taparlo" } elseif ($t -ge 75) { "caliente" } else { "normal" }
-            Write-Host ("     {0,-20} {1,5:N1} °C  {2}" -f $p[0], $t, $txt) -ForegroundColor $color; $hay = $true
-        }
+    foreach ($t in $e.Temperaturas) {
+        $color = if ($t.C -ge 85) { 'Red' } elseif ($t.C -ge 75) { 'Yellow' } else { 'Green' }
+        $txt = if ($t.C -ge 85) { "MUY CALIENTE: revisar ventilación / no taparlo" } elseif ($t.C -ge 75) { "caliente" } else { "normal" }
+        Write-Host ("     {0,-20} {1,5:N1} °C  {2}" -f $t.Zona, $t.C, $txt) -ForegroundColor $color
     }
-    if (-not $hay) { Write-Host "     (este box no informa la temperatura)" }
-    $wifi = Sh "dumpsys wifi | grep -m1 mWifiInfo"
-    if ($wifi -match 'RSSI: (-?\d+)') {
-        $rssi = [int]$Matches[1]
-        $vel = if ($wifi -match 'Link speed: (\d+)') { "$($Matches[1]) Mbps" } else { "?" }
-        $fr = if ($wifi -match 'Frequency: (\d+)') { if ([int]$Matches[1] -ge 5000) { "5 GHz" } else { "2,4 GHz" } } else { "?" }
-        $cal = if ($rssi -ge -55) { "excelente" } elseif ($rssi -ge -67) { "buena" } elseif ($rssi -ge -75) { "regular (puede cortar en HD)" } else { "MALA: acercar el router o usar cable" }
-        $col = if ($rssi -ge -67) { 'Green' } elseif ($rssi -ge -75) { 'Yellow' } else { 'Red' }
-        Write-Host ("  Wi-Fi       : señal {0} dBm ({1}), velocidad de enlace {2}, banda {3}" -f $rssi, $cal, $vel, $fr) -ForegroundColor $col
-    } else {
-        $eth = Sh "cat /sys/class/net/eth0/operstate 2>/dev/null"
-        if ($eth -eq 'up') { Write-Host "  Red         : cable (Ethernet) $(Sh 'cat /sys/class/net/eth0/speed 2>/dev/null') Mbps" } else { Write-Host "  Red         : no pude leer el estado del Wi-Fi" }
-    }
+    if (-not $e.Temperaturas.Count) { Write-Host "     (este box no informa la temperatura)" }
+    if ($e.Red -and $e.Red.Tipo -eq 'wifi') {
+        $col = if ($e.Red.Rssi -ge -67) { 'Green' } elseif ($e.Red.Rssi -ge -75) { 'Yellow' } else { 'Red' }
+        Write-Host ("  Wi-Fi       : señal {0} dBm ({1}), velocidad de enlace {2} Mbps, banda {3}" -f $e.Red.Rssi, $e.Red.Calidad, $e.Red.Mbps, $e.Red.Banda) -ForegroundColor $col
+    } elseif ($e.Red) { Write-Host "  Red         : cable (Ethernet) $($e.Red.Mbps) Mbps" }
+    else { Write-Host "  Red         : no pude leer el estado del Wi-Fi" }
 }
 
 # ------------------------------------------------------------------ 7. instalar APKs
 function Instalar-Apks {
     New-Item -ItemType Directory -Force $DirApks | Out-Null
     $apks = @(Get-ChildItem $DirApks -Filter *.apk -File)
-    if (-not $apks.Count) { Write-Host "  No hay APKs en: $DirApks"; Write-Host "  Copiá ahí los .apk (de fuentes oficiales) y volvé a elegir esta opción."; return }
+    if (-not $apks.Count) { UI-Log 'AVISO' "No hay APKs en: $DirApks"; UI-Log 'INFO' "Copiá ahí los .apk (de fuentes oficiales) y volvé a elegir esta opción."; return }
     if (-not (Necesita-Box)) { return }
-    Write-Host "  Se van a instalar (o actualizar) en $($script:Modelo):"
-    $apks | ForEach-Object { Write-Host ("     - {0}  ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
-    if (-not (Confirmar "¿Instalar estos $($apks.Count) APK?" $false)) { return }
+    UI-Log 'TEXTO' "  Se van a instalar (o actualizar) en $($script:Modelo):"
+    $apks | ForEach-Object { UI-Log 'TEXTO' ("     - {0}  ({1:N1} MB)" -f $_.Name, ($_.Length / 1MB)) }
+    if (-not (Confirmar "¿Instalar estos $($apks.Count) APK en $($script:Modelo)?" $false)) { return }
     foreach ($a in $apks) {
-        Write-Host "  Instalando $($a.Name)..." -NoNewline
+        UI-Log 'INFO' "Instalando $($a.Name)..."
         $r = (& $Adb -s (Dev) install -r $a.FullName 2>&1 | Out-String)
-        if ($r -match 'Success') { Write-Host " OK" -ForegroundColor Green }
-        else { Write-Host " ERROR" -ForegroundColor Red; Write-Host "     $((($r -split "`n") | Where-Object { $_ -match 'Failure|Error' } | Select-Object -First 1))"
-               if ($r -match 'NO_MATCHING_ABIS') { Write-Host "     Ese APK no es para este procesador: buscá la versión armeabi-v7a o arm64." } }
+        if ($r -match 'Success') { UI-Log 'OK' "$($a.Name) instalado." }
+        else { UI-Log 'MAL' "$($a.Name): $((($r -split "`n") | Where-Object { $_ -match 'Failure|Error' } | Select-Object -First 1))"
+               if ($r -match 'NO_MATCHING_ABIS') { UI-Log 'INFO' "Ese APK no es para este procesador: buscá la versión armeabi-v7a o arm64." } }
     }
 }
 
 # ------------------------------------------------------------------ menú
+if ($HerramientasSinMenu) { return }    # cargado desde la app: solo las funciones
 while ($true) {
     Clear-Host
     Write-Host ("=" * 64) -ForegroundColor DarkCyan

@@ -106,31 +106,21 @@ function Corridas-ConFallas($Corridas) {
 
 function Fecha-Corta([string]$iso) { try { ([datetime]$iso).ToString('dd/MM/yyyy HH:mm') } catch { $iso } }
 
-function Mostrar-PasosAReintentar($Estado) {
-    foreach ($p in (Pasos-AReintentar $Estado)) {
+# Texto de cada paso a reintentar ("Nombre: FALLÓ (error)"). Lo usan la consola y la app.
+function Textos-PasosAReintentar($Estado) {
+    @(foreach ($p in (Pasos-AReintentar $Estado)) {
         $que = if ($p.estado -eq 'PENDIENTE') { "SIN TERMINAR" } else { "FALLÓ" }
-        Write-Host "       - $($p.nombre): $que$(if ($p.error) { ' (' + $p.error + ')' })" -ForegroundColor Yellow
-    }
+        "$($p.nombre): $que$(if ($p.error) { ' (' + $p.error + ')' })"
+    })
+}
+function Mostrar-PasosAReintentar($Estado) {
+    foreach ($t in (Textos-PasosAReintentar $Estado)) { Write-Host "       - $t" -ForegroundColor Yellow }
 }
 
-# Al conectar con un box que tiene una corrida anterior con fallas. Devuelve 1, 2 o 3.
+# Al conectar con un box que tiene una corrida anterior con fallas. Devuelve 1, 2 o 3 (en la app: ventana con 3 botones).
 function Preguntar-CorridaAnterior($Corrida) {
-    Write-Host ""
-    Write-Host "  Encontré una corrida anterior de este box ($(Fecha-Corta $Corrida.Estado.creado), carpeta $(Split-Path $Corrida.Carpeta -Leaf))." -ForegroundColor Cyan
-    Write-Host "  Quedó pendiente:"
-    Mostrar-PasosAReintentar $Corrida.Estado
-    Write-Host ""
-    Write-Host "  ¿Qué querés hacer?" -ForegroundColor Cyan
-    Write-Host "    1) Reintentar solo lo que falló"
-    Write-Host "    2) Empezar de cero (diagnóstico y plan nuevos)"
-    Write-Host "    3) Cancelar"
-    for ($i = 0; $i -lt 5; $i++) {
-        $r = Read-Host "  Elegí 1, 2 o 3"
-        if ($null -eq $r) { return 3 }
-        if ($r.Trim() -in '1', '2', '3') { return [int]$r.Trim() }
-        Write-Host "  Escribí 1, 2 o 3." -ForegroundColor Yellow
-    }
-    return 3
+    $titulo = "Encontré una corrida anterior de este box ($(Fecha-Corta $Corrida.Estado.creado), carpeta $(Split-Path $Corrida.Carpeta -Leaf)). Quedó pendiente:"
+    return (UI-Elegir $titulo (Textos-PasosAReintentar $Corrida.Estado) @("Reintentar solo lo que falló", "Empezar de cero (diagnóstico y plan nuevos)", "Cancelar") 3)
 }
 
 # INICIAR.bat opción 6: lista las corridas con pasos fallidos y devuelve la elegida (o $null).

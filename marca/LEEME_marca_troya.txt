@@ -1,0 +1,6 @@
+Marca Troya Tech para el optimizador
+- troya-logo-blanco.png : logo para fondos azules/oscuros
+- troya-logo-negro.png  : logo para fondos claros
+- Colores: azul #1944F1, azul noche #0B1A4A, bronce #B8893A, azul suave #DCE3FD, blanco #F5F3F3
+- Fuentes (licencia SIL Open Font License, se pueden redistribuir):
+  Cinzel-Bold (titulos), Montserrat Regular/Bold/Black (texto y botones)

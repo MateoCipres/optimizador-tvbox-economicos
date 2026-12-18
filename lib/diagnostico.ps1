@@ -19,7 +19,7 @@ $Adb = @((Join-Path $Kit "herramientas\platform-tools\adb.exe"), (Join-Path $Kit
 
 # Marca del informe (opcional): marca\marca.json. Sin archivo se usa un estilo neutro.
 function Leer-Marca {
-    $m = [ordered]@{ nombre = "Informe de TV Box"; color_principal = "#2E5BBA"; color_fondo = "#F6F6F4"; fuente_titulos = "Georgia"; pie = "Generado con optimizador-tvbox-economicos"; fondo = "fondo.png"; paquete_perfil = "para_crear_perfil.zip" }
+    $m = [ordered]@{ nombre = "Informe de TV Box"; color_principal = "#2E5BBA"; color_fondo = "#F6F6F4"; fuente_titulos = "Georgia"; pie = "Servicio técnico de TV Box"; fondo = "fondo.png"; paquete_perfil = "para_crear_perfil.zip" }
     $f = Join-Path $Kit "marca\marca.json"
     if (Test-Path $f) { try { $j = Get-Content -Raw -Encoding UTF8 $f | ConvertFrom-Json; foreach ($p in $j.PSObject.Properties) { if ($p.Value) { $m[$p.Name] = $p.Value } } } catch { Write-Host "marca\marca.json tiene un error de formato; uso el estilo neutro." -ForegroundColor Yellow } }
     $m
@@ -76,6 +76,7 @@ li{margin:6px 0}
 .nivel.n2{border-left-color:#c77700}.nivel.n3{border-left-color:#b3261e}
 footer{text-align:center;color:#555;font-size:14px;padding:20px}
 footer b{font-family:$fuenteCss;color:var(--azul)}
+.hecho{margin:6px 0 0;font-size:12px;color:#777}
 @media print{header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style></head><body>
 <header><p class="marca">$(Esc $Marca.nombre)</p><p class="sub">Informe de tu TV Box &middot; $(Esc $D.modelo) &middot; $(Esc $D.fecha_legible)</p></header>
@@ -106,7 +107,7 @@ $noArr
 $recs
 </ul>
 </main>
-<footer><b>$(Esc $Marca.nombre)</b> &middot; $(Esc $Marca.pie)</footer>
+<footer><b>$(Esc $Marca.nombre)</b> &middot; $(Esc $Marca.pie)<p class="hecho">Informe generado con optiTECH TV Box &middot; by Troya Tech</p></footer>
 </body></html>
 "@
     $html | Set-Content -Encoding UTF8 (Join-Path $Carpeta "informe_cliente.html")
@@ -431,6 +432,10 @@ $datos = [ordered]@{
     cliente_no_arreglable = $noArr; cliente_recomendaciones = $recs; nivel_cliente = $nivelCliente; cliente_juegos = $juegosCliente
     android_real = $androidReal; sdk = $sdk; ram_real_mb = $ramRealMb; libre_mb = (Kb2Mb $libre); root = $root
     hallazgos = @($hall | Sort-Object sev,paquete -Unique); conexiones = $conex; juegos_apps = $pkJuegos; juegos_carpetas = $carpJuegos
+    # Para la app de ventanas (pantalla Diagnóstico y plan)
+    android_dice = $androidDice; android_falso = $androidFalso; ram_dice_mb = $ramDiceMb; ram_comercial_mb = $ramComercial; ram_inflada = $ramInflada
+    chip = $chip; nucleos = $nucleos; build_type = $buildType; play_store = [bool]$vendVer; servicios_google = [bool]$gmsVer; volumenes_externos = $volExt.Count
+    malware_firmware = @($enFirmware)
 }
 $datos | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 (Join-Path $Out "datos.json")
 Escribir-Html $Out
