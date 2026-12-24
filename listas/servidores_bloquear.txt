@@ -1,0 +1,11 @@
+# Servidores para bloquear en el router (salen en el informe del cliente si el box tenía la app que los usa).
+# Solo informa: el kit no bloquea nada. Las IPs pueden cambiar.
+# Formato: dominio|IP|paquete que lo usa   (IP vacía = no resolvía al analizarlo)
+#
+# Visto en TV BOX-3 (Rockchip rk322x), 2026-12-24:
+business.dnsyc.top|47.251.50.5|com.android.rockchips.netservice
+heartbeat.dnsyc.top|47.251.5.25|com.android.rockchips.netservice
+g2048.rdcon.xyz|185.53.179.149|com.soft.backup
+d.rdnss.cloud|47.251.54.180|com.android.domain.rk
+tentvs.com||com.lssa.service
+trmaz.xyz||com.lssa.service

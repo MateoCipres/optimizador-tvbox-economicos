@@ -16,21 +16,49 @@ param(
 $ErrorActionPreference = "Continue"
 $Kit = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)   # raíz del proyecto (lib\..)
 $Adb = @((Join-Path $Kit "herramientas\platform-tools\adb.exe"), (Join-Path $Kit "platform-tools\adb.exe")) | Where-Object { Test-Path $_ } | Select-Object -First 1
+. (Join-Path $Kit "lib\medicion.ps1")
 . (Join-Path $Kit "lib\proteccion.ps1")    # apps del cliente (no se tocan nunca)
 
-# Marca del informe (opcional): marca\marca.json. Sin archivo se usa un estilo neutro.
-function Leer-Marca {
-    $m = [ordered]@{ nombre = "Informe de TV Box"; color_principal = "#2E5BBA"; color_fondo = "#F6F6F4"; fuente_titulos = "Georgia"; pie = "Servicio técnico de TV Box"; fondo = "fondo.png"; paquete_perfil = "para_crear_perfil.zip" }
+# El informe sale SIEMPRE con la marca Troya / optiTECH. De marca\marca.json solo se usa "pie" (texto de abajo).
+function Leer-Pie {
     $f = Join-Path $Kit "marca\marca.json"
-    if (Test-Path $f) { try { $j = Get-Content -Raw -Encoding UTF8 $f | ConvertFrom-Json; foreach ($p in $j.PSObject.Properties) { if ($p.Value) { $m[$p.Name] = $p.Value } } } catch { Write-Host "marca\marca.json tiene un error de formato; uso el estilo neutro." -ForegroundColor Yellow } }
-    $m
+    if (Test-Path $f) { try { $j = Get-Content -Raw -Encoding UTF8 $f | ConvertFrom-Json; if ($j.pie) { return [string]$j.pie } } catch { Write-Host "marca\marca.json tiene un error de formato: se ignora." -ForegroundColor Yellow } }
+    "Servicio técnico de TV Box"
 }
-$Marca = Leer-Marca
+# Fuentes y logos van adentro del HTML (base64): se ve igual sin internet y al mandarlo por WhatsApp.
+function B64([string]$ruta) { $f = Join-Path $Kit $ruta; if (Test-Path $f) { [Convert]::ToBase64String([IO.File]::ReadAllBytes($f)) } else { Write-Host "Falta $ruta para el informe." -ForegroundColor Yellow; "" } }
 
 # =====================================================================
-#  HTML para el cliente (colores y nombre de marca\marca.json)
+#  HTML para el cliente
 # =====================================================================
 function Esc([string]$s) { [System.Net.WebUtility]::HtmlEncode($s) }
+
+# Texto del nivel según lo que se encontró y se hizo en ESE box: datos.json + proxy.txt + neutralizado.txt.
+function Textos-Nivel($D, [string]$Carpeta) {
+    $lista = { param($x) @($x | Where-Object { $_ }) }
+    $hay = { param($n) $f = Join-Path $Carpeta $n; (Test-Path $f) -and @(Get-Content -Encoding UTF8 $f | Where-Object { $_.Trim() }).Count -gt 0 }
+    $proxy = & $lista $D.proxy_encontrado; $inst = & $lista $D.proxy_instalador
+    $quitado = & $hay 'proxy.txt'; $frenado = & $hay 'neutralizado.txt'
+    $conoc = @(& $lista $D.hallazgos | Where-Object { $_.sev -eq 'CONOCIDO' } | ForEach-Object { $_.paquete } | Sort-Object -Unique)
+    $firm = @(& $lista $D.malware_firmware | Where-Object { $inst -notcontains $_ })
+    $juegos = (& $lista $D.juegos_apps).Count + (& $lista $D.juegos_carpetas).Count -gt 0
+    $cuida = if ($juegos) { "el control remoto o los juegos" } else { "el control remoto o el menú" }
+    $f = @()
+    if ($proxy.Count) {
+        $f += "Encontramos una app oculta que prestaba tu internet a terceros ($($proxy -join ', '))$(if ($quitado) { ' y la quitamos' } else { '. Todavía no se quitó' })."
+        if ($inst.Count) { $f += "La instaló un servicio que ya venía en el equipo ($($inst -join ', '))$(if ($frenado) { ', que dejamos frenado' } else { ', que sigue activo y puede volver a instalarla' })." }
+    }
+    if ($conoc.Count) { $f += "Reconocimos software malicioso de fábrica: $($conoc -join ', ').$(if ([int]$D.nivel -ge 3) { " Parte está grabada en el sistema y sacarla puede romper $cuida." })" }
+    if ($firm.Count) { $f += "$(if ($proxy.Count) { 'Además, el' } else { 'El' }) sistema trae $($firm.Count) componente$(if ($firm.Count -ne 1) { 's' }) de fábrica con permisos muy amplios$(if ([int]$D.nivel -ge 3) { " que no tocamos, para no arriesgar $cuida" })." }
+    if (-not $f.Count) { $f += if ([int]$D.nivel -le 1) { "No encontramos software malicioso en el sistema." } else { "El sistema trae software no deseado." } }
+    if ([int]$D.nivel -ge 3) { $f += "Se puede usar, siguiendo las recomendaciones de abajo." }
+    # Los datos.json viejos traen una línea genérica (la del Q9 Max): se reemplaza por la de este box.
+    $no = @(& $lista $D.cliente_no_arreglable | Where-Object { $_ -notmatch '^(El equipo trae software malicioso de fábrica|No se encontraron limitaciones)' })
+    if ($frenado -and $inst.Count) { $no += "El servicio $($inst -join ', ') quedó frenado, pero sigue grabado en el sistema: si se restablece el equipo a valores de fábrica, se vuelve a activar. Sacarlo del todo requiere reinstalar el sistema (firmware)." }
+    elseif ([int]$D.nivel -ge 3) { $no += "Lo que viene grabado en el sistema de fábrica no se puede sacar del todo sin reinstalar el sistema (firmware)$(if ($juegos) { ', y eso puede afectar los juegos' })." }
+    if (-not $no.Count) { $no += "No se encontraron limitaciones importantes." }
+    [pscustomobject]@{ Titulo = $(switch ([int]$D.nivel) { 1 { "Nivel 1 · Bien" } 2 { "Nivel 2 · Atención" } default { "Nivel 3 · Riesgo" } }); Texto = ($f -join ' '); NoArreglable = $no }
+}
 
 function Escribir-Html([string]$Carpeta) {
     $D = Get-Content -Raw -Encoding UTF8 (Join-Path $Carpeta "datos.json") | ConvertFrom-Json
@@ -43,7 +71,7 @@ function Escribir-Html([string]$Carpeta) {
     }) -join "`n"
     $lis = { param($arr) ($arr | ForEach-Object { "<li>$(Esc $_)</li>" }) -join "`n" }
     $hecho = if ($limpieza.Count) { & $lis $limpieza } else { "<li>Este informe es solo de diagnóstico: todavía no se hizo ningún cambio en el equipo.</li>" }
-    $noArr = & $lis $D.cliente_no_arreglable
+    $noArr = & $lis (Textos-Nivel $D $Carpeta).NoArreglable
     $recs  = & $lis $D.cliente_recomendaciones
     $juegos = Esc $D.cliente_juegos
     $cli = @($D.apps_cliente | Where-Object { $_ })
@@ -59,51 +87,81 @@ function Escribir-Html([string]$Carpeta) {
         }
         $proxyHtml = "<h2>Se encontró software que usaba tu conexión como proxy para terceros</h2>`n<div class=`"nivel n3`">El equipo traía una app oculta que prestaba tu conexión a desconocidos: ellos podían navegar como si estuvieran en tu casa, con tu dirección de internet. Eso gasta tu conexión y lo que hicieran quedaría a nombre tuyo. No la instalaste vos: la puso un servicio que ya venía en el equipo.</div>`n<p><b>Qué se hizo</b></p>`n<ul>`n$(& $lis $pasos)`n</ul>"
     }
-    $nivelTxt = Esc $D.nivel_cliente
-    $nivelCls = "n$($D.nivel)"
-    $fuente = [string]$Marca.fuente_titulos
-    $fuenteCss = "'$fuente',Georgia,serif"
-    $fuenteLink = if ($fuente -notmatch '^(Georgia|serif|Arial|Times New Roman)$') { "<link href=`"https://fonts.googleapis.com/css2?family=$($fuente -replace ' ','+'):wght@600;800&display=swap`" rel=`"stylesheet`">" } else { "" }
+    # Servidores para bloquear en el router (listas\servidores_bloquear.txt, según las apps que tenía el box)
+    $srvHtml = ""
+    $srv = @($D.servidores_bloquear | Where-Object { $_ })
+    if ($srv.Count) {
+        $fs = ($srv | ForEach-Object { "<tr><th>$(Esc $_.dominio)</th><td>$(if ($_.ip) { Esc $_.ip } else { '-' })</td><td>$(Esc $_.paquete)</td></tr>" }) -join "`n"
+        $srvHtml = "<h2>Servidores para bloquear en tu router</h2>`n<p>El software que venía en el equipo se comunicaba con estos servidores. Te recomendamos bloquearlos en el router de tu casa, por nombre <b>y</b> por IP. Suele estar en la configuración del router como &quot;Filtrado&quot;, &quot;Firewall&quot; o &quot;Control parental&quot;; si no lo encontrás, pedile ayuda a tu proveedor de internet. Las IP pueden cambiar con el tiempo.</p>`n<table><thead><tr><th>Dominio</th><th>IP</th><th>Lo usaba</th></tr></thead><tbody>`n$fs`n</tbody></table>"
+    }
+    $niv = Textos-Nivel $D $Carpeta
+    $fuentes = (@(@('Cinzel', 700, 'Cinzel-Bold'), @('Montserrat', 400, 'Montserrat-Regular'), @('Montserrat', 700, 'Montserrat-Bold')) | ForEach-Object {
+        "@font-face{font-family:'$($_[0])';font-weight:$($_[1]);src:url(data:font/ttf;base64,$(B64 "marca\fuentes\$($_[2]).ttf")) format('truetype')}" }) -join "`n"
 
     $html = @"
 <!DOCTYPE html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Informe de tu TV Box - $(Esc $Marca.nombre)</title>
-$fuenteLink
+<title>Informe de tu TV Box - optiTECH TV Box by Troya Tech</title>
 <style>
-:root{--azul:$($Marca.color_principal);--blanco:$($Marca.color_fondo);--tinta:#10142b}
+$fuentes
+:root{--fondo:#060D28;--panel:#0B1A4A;--linea:#24418F;--azul:#1944F1;--bronce:#D2A75A;--texto:#F5F3F3;--suave:#B9C3E6;--mal:#FF8A8E;--ok:#3DDC84}
 *{box-sizing:border-box}
-body{margin:0;background:var(--blanco);color:var(--tinta);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
-header{background:var(--azul);color:var(--blanco);padding:32px 20px 28px;text-align:center}
-header .marca{font-family:$fuenteCss;font-weight:800;font-size:34px;letter-spacing:.06em;margin:0}
-header .sub{margin:6px 0 0;opacity:.9}
-main{max-width:860px;margin:0 auto;padding:8px 18px 40px}
-h2{font-family:$fuenteCss;color:var(--azul);font-size:22px;margin:34px 0 10px;border-bottom:2px solid var(--azul);padding-bottom:6px}
-table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-th,td{padding:11px 12px;text-align:left;border-bottom:1px solid #e6e4e4;vertical-align:top}
-thead th{background:var(--azul);color:var(--blanco);font-weight:600}
-tbody th{font-weight:600;width:28%}
-td.mal{color:#b3261e;font-weight:600} td.ok{color:#146c2e;font-weight:600}
-ul{background:#fff;border-radius:10px;padding:14px 18px 14px 36px;margin:0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
-li{margin:6px 0}
-.nivel{border-radius:10px;padding:14px 16px;background:#fff;border-left:6px solid var(--azul);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-.nivel.n2{border-left-color:#c77700}.nivel.n3{border-left-color:#b3261e}
-footer{text-align:center;color:#555;font-size:14px;padding:20px}
-footer b{font-family:$fuenteCss;color:var(--azul)}
-.hecho{margin:6px 0 0;font-size:12px;color:#777}
-@media print{header{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+body{margin:0;background:var(--fondo);color:var(--texto);font:400 16px/1.6 Montserrat,sans-serif}
+header,main,footer{max-width:900px;margin:0 auto;padding:0 20px}
+header{display:flex;align-items:center;gap:24px;padding-top:32px;padding-bottom:24px;border-bottom:2px solid #B8893A}
+header img{width:132px;height:auto;flex:none}
+.logo-negro{display:none}
+h1{font:700 30px/1.2 Cinzel,serif;margin:0;text-wrap:balance}
+.marca{margin:0 0 8px;color:var(--bronce);font-weight:700}
+.sub{margin:8px 0 0;color:var(--suave)}
+h2{font:700 21px/1.3 Cinzel,serif;margin:36px 0 12px;text-wrap:balance;break-after:avoid}
+p{margin:0 0 12px;max-width:72ch}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--linea)}
+th,td{padding:11px 14px;text-align:left;border-bottom:1px solid var(--linea);vertical-align:top;overflow-wrap:anywhere}
+tr:last-child th,tr:last-child td{border-bottom:0}
+tr{break-inside:avoid}
+thead th{background:var(--azul);color:#fff;font-weight:700}
+tbody th{font-weight:700;width:30%}
+td.mal{color:var(--mal);font-weight:700} td.ok{color:var(--ok);font-weight:700}
+ul,.nivel{background:var(--panel);border:1px solid var(--linea);margin:0;clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px)}
+ul{padding:16px 22px 16px 40px}
+li{margin:6px 0;overflow-wrap:anywhere;break-inside:avoid} li::marker{color:var(--bronce)}
+.nivel{padding:18px 22px;overflow-wrap:anywhere;break-inside:avoid}
+.nivel b{display:block;font-size:18px;margin-bottom:4px;color:var(--ok)}
+.nivel.n2 b{color:var(--bronce)}.nivel.n3 b{color:var(--mal)}
+.nivel+p{margin-top:16px}
+footer{margin-top:44px;padding-top:20px;padding-bottom:36px;text-align:center;color:var(--suave);font-size:14px}
+footer b{font:700 17px Cinzel,serif;color:var(--texto)}
+@media(max-width:560px){header{gap:16px}header img{width:92px}h1{font-size:23px}th,td{padding:9px 10px;font-size:14px}}
+@media print{
+@page{margin:14mm}
+:root{--fondo:#fff;--panel:#fff;--linea:#B9C0D4;--azul:#0B1A4A;--bronce:#7A5715;--texto:#10142B;--suave:#444B66;--mal:#A3161B;--ok:#0E6330}
+body{font-size:10pt;line-height:1.4}
+th,td{padding:6px 10px}ul{padding:8px 16px 8px 30px}li{margin:3px 0}.nivel{padding:10px 16px}footer{margin-top:20px;padding:10px 0 0}
+header,main,footer{max-width:none;padding-left:0;padding-right:0}
+header{padding-top:0} header img{width:100px}
+.logo-blanco{display:none}.logo-negro{display:block}
+ul,.nivel{clip-path:none}
+thead th{background:#fff;color:#0B1A4A;border-bottom:2px solid #0B1A4A}
+h2{font-size:14pt;margin:18px 0 8px}
+}
 </style></head><body>
-<header><p class="marca">$(Esc $Marca.nombre)</p><p class="sub">Informe de tu TV Box &middot; $(Esc $D.modelo) &middot; $(Esc $D.fecha_legible)</p></header>
+<header>
+<img class="logo-blanco" alt="Troya Tech" src="data:image/png;base64,$(B64 'lib\informe\logo-blanco.png')"><img class="logo-negro" alt="Troya Tech" src="data:image/png;base64,$(B64 'lib\informe\logo-negro.png')">
+<div><p class="marca">optiTECH TV Box by Troya Tech</p><h1>Informe de tu TV Box</h1><p class="sub">$(Esc $D.modelo) &middot; $(Esc $D.fecha_legible)</p></div>
+</header>
 <main>
-<h2>Lo que dice la caja vs. lo real</h2>
+<h2>Lo que dice la caja y lo real</h2>
 <table><thead><tr><th></th><th>Lo que dice</th><th>Lo real</th></tr></thead><tbody>
 $filas
 </tbody></table>
 
 <h2>Seguridad del equipo</h2>
-<div class="nivel $nivelCls">$nivelTxt</div>
+<div class="nivel n$($D.nivel)"><b>$(Esc $niv.Titulo)</b>$(Esc $niv.Texto)</div>
 
 $proxyHtml
+
+$srvHtml
 
 <h2>Lo que hicimos</h2>
 <ul>
@@ -125,7 +183,7 @@ $noArr
 $recs
 </ul>
 </main>
-<footer><b>$(Esc $Marca.nombre)</b> &middot; $(Esc $Marca.pie)<p class="hecho">Informe generado con optiTECH TV Box &middot; by Troya Tech</p></footer>
+<footer><b>optiTECH TV Box by Troya Tech</b><br>$(Esc (Leer-Pie))</footer>
 </body></html>
 "@
     $html | Set-Content -Encoding UTF8 (Join-Path $Carpeta "informe_cliente.html")
@@ -189,10 +247,8 @@ $dmem = Sh "dumpsys meminfo | grep -E 'Total RAM|Free RAM|Used RAM|Lost RAM'"
 $lost = 0; if ($dmem -match 'Lost RAM:\s*([\d,]+)K') { $lost = [double]($Matches[1] -replace ',','') }
 $libre = 0; if ($dmem -match 'Free RAM:\s*([\d,]+)K') { $libre = [double]($Matches[1] -replace ',','') }
 $ramDiceMb = Kb2Mb $memTot
-# RAM física: fin del último bloque "System RAM" en /proc/iomem (el kernel no la puede falsear tan fácil como MemTotal)
-$ioTop = 0
-foreach ($l in (Lineas "cat /proc/iomem")) { if ($l -match '^\s*[0-9a-f]+-([0-9a-f]+)\s*:\s*System RAM') { $e = [Convert]::ToInt64($Matches[1],16); if ($e -gt $ioTop) { $ioTop = $e } } }
-$ramFisicaMb = if ($ioTop -gt 0) { [math]::Round(($ioTop + 1) / 1MB) } else { 0 }
+# RAM física: tamaño real de los bloques de memoria (ver lib\medicion.ps1); MemTotal lo puede falsear el firmware
+$ramFisicaMb = Ram-FisicaMb (Sh "cat /proc/iomem") (Sh "cat /proc/zoneinfo") (Sh "free -m")
 $ramRealMb = if ($ramFisicaMb -gt 0) { $ramFisicaMb } else { Kb2Mb ($memTot - $lost) }
 $ramInflada = ($lost -gt 200000) -or ($ramFisicaMb -gt 0 -and $ramDiceMb -gt $ramFisicaMb * 1.15)
 function Gb($mb) { if ($mb -ge 900) { "{0:N1} GB" -f ($mb/1024) } else { "$mb MB" } }
@@ -350,7 +406,7 @@ foreach ($c in $conex) {
 }
 
 # ---------- 4. Juegos y datos a proteger ----------
-$pkJuegos = @($todos | Where-Object { $_ -match $kwJuegos })
+$pkJuegos = @($todos | Where-Object { $_ -match $kwJuegos -and $_ -notmatch '^com\.(google\.)?android\.' })   # com.android.systEMUi no es un emulador
 $carpJuegos = @()
 foreach ($v in @($volExt + 'emulated/0')) {
     foreach ($d in (Lineas "ls /storage/$v 2>/dev/null")) {
@@ -386,7 +442,7 @@ $Out = if ($Salida) { $Salida } else { Join-Path $Kit "salida\${modeloDir}_$fech
 New-Item -ItemType Directory -Force $Out | Out-Null
 
 $dAndroid = if ($CajaAndroid) { $CajaAndroid } else { "Android $androidDice" }
-$dRam = if ($CajaRam) { $CajaRam } else { Gb $ramDiceMb }
+$dRam = if ($CajaRam) { $CajaRam } elseif ($ramDiceMb -gt 16384) { "$(Gb $ramDiceMb) (dato falso del sistema)" } else { Gb $ramDiceMb }
 $dAlm = if ($CajaAlmacenamiento) { $CajaAlmacenamiento } else { "(no indicado)" }
 $ramRealTxt = if ($ramInflada) { "Aprox. $(Gb $ramComercial) reales (el sistema muestra $(Gb $ramDiceMb))" } else { Gb $ramRealMb }
 $comparacion = @(
@@ -402,7 +458,6 @@ $noArr = @()
 if ($buildPrueba -or $widevine -notmatch 'L1') { $noArr += "Netflix y otras apps de streaming con DRM: el equipo no está certificado por Google ($widevine). Netflix puede andar solo en calidad SD o dejar de funcionar con una actualización. Esto no se puede corregir sin cambiar el equipo." }
 if ($androidFalso) { $noArr += "La versión real de Android es $androidReal (no $androidDice). No se puede actualizar: algunas apps nuevas pueden no instalarse." }
 if ($ramInflada) { $noArr += "La RAM real es menor a la anunciada; conviene no dejar muchas apps abiertas." }
-if ($nivel -eq 3) { $noArr += "El equipo trae software malicioso de fábrica dentro del sistema. Se puede limitar, pero sacarlo del todo requiere reinstalar el sistema (y puede afectar los juegos)." }
 if ($noArr.Count -eq 0) { $noArr += "No se encontraron limitaciones importantes." }
 $recs = @(
     "Usá una cuenta de Google secundaria en este equipo, no la principal.",
@@ -410,14 +465,11 @@ $recs = @(
     "Instalá apps solo desde Play Store o desde fuentes oficiales.",
     "Si aparece una app que no instalaste, avisanos."
 )
-$ipsMal = @($conex | Where-Object { $ip = $_.ip; $mal | Where-Object { $_.tipo -eq 'ip' -and $_.valor -eq $ip } } | ForEach-Object { $_.ip }) + @($mal | Where-Object { $_.tipo -eq 'ip' } | ForEach-Object { $_.valor }) | Sort-Object -Unique
-if ($nivel -ge 2) { $recs += "Bloqueá en el router las conexiones a estos servidores: $($ipsMal -join ', ')." }
+# Servidores conocidos: solo si este box se conectó a ellos o tiene el malware que los usa (no las IP de otro modelo)
+$malPresente = [bool]@($hall | Where-Object { $_.sev -eq 'CONOCIDO' }).Count
+$ipsMal = @($mal | Where-Object { $_.tipo -eq 'ip' -and ($malPresente -or @($conex | ForEach-Object { $_.ip }) -contains $_.valor) } | ForEach-Object { $_.valor } | Sort-Object -Unique)
+if ($ipsMal.Count) { $recs += "Bloqueá en el router las conexiones a estos servidores: $($ipsMal -join ', ')." }
 if ($hayJuegos) { $recs += "Guardá una copia de la tarjeta de juegos en una PC por si la tarjeta falla." }
-$nivelCliente = switch ($nivel) {
-    1 { "Nivel 1 - Bien: no encontramos software malicioso en el sistema. Solo había apps de más, que se pueden quitar." }
-    2 { "Nivel 2 - Atención: el sistema trae software no deseado que se puede neutralizar con herramientas avanzadas, con copia de seguridad previa." }
-    3 { "Nivel 3 - Riesgo: el equipo trae software malicioso de fábrica dentro del sistema, que no se puede quitar sin riesgo para el control remoto o los juegos. Se puede usar, siguiendo las recomendaciones de abajo." }
-}
 $juegosCliente = if ($hayJuegos) { "Detectamos $($pkJuegos.Count) apps de juegos/emuladores y $($carpJuegos.Count) carpetas de juegos. No se tocaron." } else { "No se detectaron juegos ni emuladores." }
 
 # ---------- tecnico.txt ----------
@@ -429,7 +481,7 @@ Tec "Chip              : $chip  | cpuinfo Hardware=$hwCpu | $nucleos núcleos $c
 Tec "Android           : dice $androidDice | REAL $androidReal (SDK $sdk) $(if ($androidFalso) {'<-- VERSIÓN FALSA'})"
 Tec "Build             : $(P 'ro.build.display.id') | type=$buildType tags=$buildTags | debuggable=$(P 'ro.debuggable') | parche $(P 'ro.build.version.security_patch')"
 Tec "Fingerprint       : $fp"
-Tec "RAM               : MemTotal $ramDiceMb MB | Lost RAM $(Kb2Mb $lost) MB | física (/proc/iomem) $ramFisicaMb MB (~$(Gb $ramComercial)) | libre $(Kb2Mb $libre) MB $(if ($ramInflada) {'<-- RAM INFLADA'})"
+Tec "RAM               : MemTotal $ramDiceMb MB | Lost RAM $(Kb2Mb $lost) MB | física $ramFisicaMb MB (~$(Gb $ramComercial)) | libre $(Kb2Mb $libre) MB $(if ($ramInflada) {'<-- RAM INFLADA'})"
 Tec "eMMC / data       : chip $emmcGb GB | /data $dataTotMb MB total, $dataLibMb MB libres"
 Tec "Volúmenes externos: $($volExt -join ', ')"
 Tec $dfExt
@@ -472,7 +524,7 @@ $T | Set-Content -Encoding UTF8 (Join-Path $Out "tecnico.txt")
 $datos = [ordered]@{
     modelo = $modelo; device = (P "ro.product.device"); plataforma = $plataforma; fingerprint = $fp; launcher = $launcher; widevine = $widevine; build_prueba = $buildPrueba; fecha = (Get-Date -Format 's'); fecha_legible = (Get-Date -Format 'dd/MM/yyyy')
     nivel = $nivel; motivos = $motivos; comparacion = $comparacion
-    cliente_no_arreglable = $noArr; cliente_recomendaciones = $recs; nivel_cliente = $nivelCliente; cliente_juegos = $juegosCliente
+    cliente_no_arreglable = $noArr; cliente_recomendaciones = $recs; cliente_juegos = $juegosCliente
     android_real = $androidReal; sdk = $sdk; ram_real_mb = $ramRealMb; libre_mb = (Kb2Mb $libre); root = $root
     hallazgos = @($hall | Sort-Object sev,paquete -Unique); conexiones = $conex; juegos_apps = $pkJuegos; juegos_carpetas = $carpJuegos
     # Para la app de ventanas (pantalla Diagnóstico y plan)
@@ -480,6 +532,7 @@ $datos = [ordered]@{
     chip = $chip; nucleos = $nucleos; build_type = $buildType; play_store = [bool]$vendVer; servicios_google = [bool]$gmsVer; volumenes_externos = $volExt.Count
     malware_firmware = @($enFirmware)
     apps_cliente = @($appsCliente | ForEach-Object { [ordered]@{ paquete = $_.paquete; instalador = $_.instalador; por = $_.por; instalada = $_.instalada; origen_no_oficial = @($_.origen_no_oficial) } })
+    servidores_bloquear = @(Leer-ServidoresBloquear $Kit | Where-Object { $todos -contains $_.paquete })
     proxy_encontrado = @($proxys); proxy_instalador = @($(if ($proxys.Count) { $instSistema }))
     apps_fabricante = @($appsFabricante | ForEach-Object { [ordered]@{ paquete = $_.paquete; instalador = $_.instalador; por = $_.por; instalada = $_.instalada; veredicto = $(if ($conocidas[$_.paquete]) { $conocidas[$_.paquete].veredicto } else { "" }) } })
     primera_configuracion = $(if ($primeraConfig) { $primeraConfig.ToString('s') } else { "" })

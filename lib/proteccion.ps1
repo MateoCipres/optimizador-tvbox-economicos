@@ -92,6 +92,11 @@ function Leer-InstaladoresSospechosos([string]$Kit) {
     $h
 }
 
+# listas\servidores_bloquear.txt (dominio|IP|paquete) -> lista de {dominio, ip, paquete}
+function Leer-ServidoresBloquear([string]$Kit) {
+    @(Leer-ListaKit $Kit 'servidores_bloquear.txt' | ForEach-Object { $c = @($_.Split('|') | ForEach-Object { $_.Trim() }); if ($c.Count -ge 3) { [pscustomobject]@{ dominio = $c[0]; ip = $c[1]; paquete = $c[2] } } })
+}
+
 # listas\apps_conocidas.txt (paquete | nombre | qué es | veredicto) -> hashtable paquete -> {nombre, que_es, veredicto}
 function Leer-AppsConocidas([string]$Kit) {
     $h = @{}

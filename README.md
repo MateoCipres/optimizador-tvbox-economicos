@@ -279,12 +279,12 @@ Las apps quitadas tienen su APK en `backup\apks\`, con la línea para reinstalar
 
 ## Personalizar (fondo y marca)
 
-Ver [`marca/LEEME.txt`](marca/LEEME.txt): poné `marca\fondo.png` y, si querés, `marca\marca.json` con el nombre y los colores de tu negocio para el informe del cliente.
+Ver [`marca/LEEME.txt`](marca/LEEME.txt): poné `marca\fondo.png` y, si querés, `marca\marca.json` con el texto del pie del informe. El informe del cliente sale siempre con la marca Troya / optiTECH (logo y fuentes van adentro del HTML: se ve igual sin internet) y tiene versión para imprimir.
 
 ## Lo que aprendimos (útil aunque no uses el script)
 
 - **`pm disable-user` no siempre persiste.** Hay firmwares donde el malware de sistema (UID 1000) re-habilita todo al reiniciar. Por eso el script no deshabilita: solo quita apps de *usuario* (con backup) y oculta las de sistema en el launcher.
-- **La caja miente.** Android "12" puede ser 7.1, y 2 GB de RAM pueden ser 1 GB. El diagnóstico lo mide de verdad (`ro.build.version.sdk`, `/proc/iomem`).
+- **La caja miente.** Android "12" puede ser 7.1, y 2 GB de RAM pueden ser 1 GB. El diagnóstico lo mide de verdad (`ro.build.version.sdk`, el tamaño de los bloques de `/proc/iomem`).
 - **Malware en `/system`** con nombres engañosos (por ejemplo `NetflixMouseL`) que se hace pasar por el driver del mouse del control. Sacarlo puede dejar el control sin puntero: el script lo informa y no lo toca.
 - **Netflix en boxes no certificados** funciona como máximo en SD (Widevine L3), y a veces solo con la versión de tablet.
 - **FLauncher puede recalentar boxes de gama baja** por su animación de resaltado (87 °C → 65 °C al desactivarla).

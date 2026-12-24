@@ -216,7 +216,9 @@ if ($Reintento) {
 $MedAntes = $null
 if ($Reintento -and $Reintento.Estado.mediciones -and $Reintento.Estado.mediciones.antes) { $MedAntes = $Reintento.Estado.mediciones.antes }
 else {
-    $MedAntes = Medir-Box $Adb $Dev 3
+    Esperar-Reposo $Adb $Dev
+    $MedAntes = Medir-Box $Adb $Dev 10
+    if (Texto-ProcesoTop $MedAntes) { Info "El proceso que más CPU usa: $(Texto-ProcesoTop $MedAntes)." }
     Info ("Medición inicial: temperatura {0}, CPU en reposo {1}, RAM libre {2}." -f $(if ($null -ne $MedAntes.TempC) { "$($MedAntes.TempC) °C" } else { "(no informa)" }), $(if ($null -ne $MedAntes.CpuPct) { "$($MedAntes.CpuPct) %" } else { "?" }), $(if ($MedAntes.RamLibreMb) { "$($MedAntes.RamLibreMb) MB" } else { "?" }))
 }
 UI-Evento 'medicion' ([pscustomobject]@{ Cuando = 'antes'; Datos = $MedAntes })
@@ -477,6 +479,20 @@ if (-not $Reintento) {
     Guardar-Estado $Estado $EstadoRuta
     UI-Evento 'estado' ([pscustomobject]@{ Estado = $Estado; Ruta = $EstadoRuta; Reintentar = $aReintentar })
 }
+
+# ---------------------------------------------------------------- apps instaladas justo ANTES del primer cambio
+# La lista del diagnóstico ($todos) puede tener varios minutos: si un servicio del box instala algo en el medio
+# (TV BOX-3: netservice puso YouCine 2 segundos antes de guardarse la lista), no es "nueva después de la optimización".
+function Origen-App([string]$pkg) {
+    $d = Sh "dumpsys package $pkg | grep -E 'firstInstallTime|installerPackageName'"
+    $i = if ($d -match 'installerPackageName=(\S+)' -and $Matches[1] -ne 'null') { "la instaló $($Matches[1])" } else { "instalador desconocido" }
+    $f = if ($d -match 'firstInstallTime=([\d-]+ [\d:]+)') { ", $($Matches[1]) hora del box" } else { "" }
+    "$pkg ($i$f)"
+}
+$AntesCambios = Lista "pm list packages -u"
+if ($AntesCambios.Count -lt $todos.Count / 2) { $AntesCambios = $todos }      # lectura cortada
+$enElMedio = @($AntesCambios | Where-Object { $todos -notcontains $_ })
+if ($enElMedio.Count) { Aviso "Aparecieron durante el diagnóstico, antes de cambiar nada: $(($enElMedio | ForEach-Object { Origen-App $_ }) -join '; ')" }
 
 # ---------------------------------------------------------------- root: confirmarlo ANTES de cualquier paso que lo use
 # En boxes con la app Superuser (com.koushikdutta.superuser), la primera vez sale un cartel en la TV;
@@ -791,8 +807,8 @@ if ((-not $Reintento) -or (Paso 'reinicio') -or $lpAplicado) {
             $ahora = Lista "pm list packages -u"
             $volvieron = @($aDesinstalar | Where-Object { $ahora -contains $_.paquete })
             if ($volvieron.Count) { $t = "Volvieron a aparecer: $(($volvieron | ForEach-Object { $_.paquete }) -join ', ')"; Aviso $t; $notas += $t } elseif ($aDesinstalar.Count) { Ok "Las apps quitadas no volvieron." }
-            $nuevas = @($ahora | Where-Object { $todos -notcontains $_ -and $_ -notin 'org.smarttube.stable','me.efesser.flauncher' })
-            if ($nuevas.Count) { $t = "Apps nuevas que se instalaron solas: $($nuevas -join ', ')"; Aviso $t; $notas += $t }
+            $nuevas = @($ahora | Where-Object { $AntesCambios -notcontains $_ -and $todos -notcontains $_ -and $_ -notin 'org.smarttube.stable','me.efesser.flauncher' })
+            if ($nuevas.Count) { $t = "Apps nuevas que se instalaron solas: $(($nuevas | ForEach-Object { Origen-App $_ }) -join '; ')"; Aviso $t; $notas += $t }
             if ($lpAplicado) { if ((Sh "getprop service.bootvideo") -eq "0") { Ok "Animación de arranque desactivada." } else { $t = "La animación de arranque sigue activa en este box."; Aviso $t; $notas += $t } }
             Info "Ahora probá con el control: el menú de juegos, abrir un juego, SmartTube y Netflix."
             Marcar 'reinicio' 'OK' ($notas -join ' | ')
@@ -815,13 +831,16 @@ if (-not $Reintento) {
 $MedDespues = $null; $basuraDespues = $null
 if ((Probar-Conexion $Adb $Ip $Puerto 20) -eq 'ok') {
     Titulo "Medición final"
-    $MedDespues = Medir-Box $Adb $Dev 3
+    Esperar-Reposo $Adb $Dev      # recién reiniciado, la CPU está ocupada arrancando
+    $MedDespues = Medir-Box $Adb $Dev 10
     $ahoraPk = Lista "pm list packages -u"
     $basuraTotal = if ($Reintento -and $ctx.desinstalar) { @($ctx.desinstalar) } else { @($aDesinstalar) }
     $basuraDespues = @($basuraTotal | Where-Object { $ahoraPk -contains $_.paquete }).Count
     $fmt = { param($m) "temperatura $(if ($null -ne $m.TempC) { "$($m.TempC) °C" } else { '?' }), CPU en reposo $(if ($null -ne $m.CpuPct) { "$($m.CpuPct) %" } else { '?' }), RAM libre $(if ($m.RamLibreMb) { "$($m.RamLibreMb) MB" } else { '?' })" }
     Info "Antes  : $(& $fmt $MedAntes)"
     Info "Después: $(& $fmt $MedDespues)"
+    if (Texto-ProcesoTop $MedDespues) { Info "El proceso que más CPU usa: $(Texto-ProcesoTop $MedDespues)." }
+    if ($null -ne $MedDespues.TempC -and $MedDespues.TempC -ge 85) { Aviso "El box está MUY CALIENTE ($($MedDespues.TempC) °C): revisá la ventilación." }
     if ($Estado) {
         if (-not $Estado.mediciones) { $Estado | Add-Member -NotePropertyName mediciones -NotePropertyValue ([pscustomobject]@{ antes = $MedAntes; despues = $null; apps_basura_antes = $basuraTotal.Count; apps_basura_despues = $null }) -Force }
         $Estado.mediciones.despues = $MedDespues; $Estado.mediciones.apps_basura_despues = $basuraDespues

@@ -1,8 +1,5 @@
 {
   "nombre": "Mi Servicio Técnico",
-  "color_principal": "#2E5BBA",
-  "color_fondo": "#F6F6F4",
-  "fuente_titulos": "Georgia",
   "pie": "Reparaciones de TV Box, consolas y celulares",
   "fondo": "fondo.png",
   "zona_horaria": "America/Argentina/Buenos_Aires",

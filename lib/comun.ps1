@@ -2,6 +2,7 @@
 # Requiere que antes esté definida $Raiz (carpeta del proyecto).
 # Los mensajes y preguntas pasan por lib\ui.ps1: en la consola se ven como siempre; en la app, en la ventana.
 . (Join-Path $PSScriptRoot "ui.ps1")
+. (Join-Path $PSScriptRoot "medicion.ps1")
 
 function Buscar-Adb {
     @((Join-Path $Raiz "herramientas\platform-tools\adb.exe"), (Join-Path $Raiz "platform-tools\adb.exe")) | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -366,27 +367,6 @@ function Textos-AyudaConexion {
 }
 
 # ---------------------------------------------------------------- medir el box (antes / después) y estado
-# Temperatura (la zona más alta), CPU en reposo (2 s de /proc/stat), núcleos activos y RAM libre (MemAvailable).
-function Medir-Box([string]$Adb, [string]$Dev, [int]$MuestraS = 2) {
-    $sh = { param($c) (& $Adb -s $Dev shell $c 2>$null | Out-String).Trim() }
-    $temp = $null
-    foreach ($t in ((& $sh "cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null") -split "\s+")) {
-        if ($t -match '^-?\d+$') { $v = [double]$t; if ([math]::Abs($v) -gt 1000) { $v = $v / 1000 }; if ($v -gt 0 -and $v -lt 150 -and ($null -eq $temp -or $v -gt $temp)) { $temp = $v } }
-    }
-    $leer = { $l = (& $sh "head -1 /proc/stat") -split '\s+' | Where-Object { $_ -match '^\d+$' } | ForEach-Object { [double]$_ }; if ($l.Count -ge 4) { , $l } else { $null } }
-    $a = & $leer; Start-Sleep -Seconds $MuestraS; $b = & $leer
-    $cpu = $null
-    if ($a -and $b) {
-        $tot = ($b | Measure-Object -Sum).Sum - ($a | Measure-Object -Sum).Sum
-        $idle = ($b[3] + $(if ($b.Count -gt 4) { $b[4] } else { 0 })) - ($a[3] + $(if ($a.Count -gt 4) { $a[4] } else { 0 }))
-        if ($tot -gt 0) { $cpu = [math]::Round(100 * ($tot - $idle) / $tot) }
-    }
-    $nuc = 0
-    foreach ($r in ((& $sh "cat /sys/devices/system/cpu/online") -split ',')) { if ($r -match '^(\d+)-(\d+)$') { $nuc += [int]$Matches[2] - [int]$Matches[1] + 1 } elseif ($r -match '^\d+$') { $nuc++ } }
-    $libre = $null; if ((& $sh "grep MemAvailable /proc/meminfo") -match '(\d+)') { $libre = [math]::Round([double]$Matches[1] / 1024) }
-    [pscustomobject]@{ TempC = $(if ($null -ne $temp) { [math]::Round($temp) } else { $null }); CpuPct = $cpu; Nucleos = $nuc; RamLibreMb = $libre }
-}
-
 # Estado completo del box (lo que muestra Herramientas > Estado del box). Solo lectura.
 function Leer-EstadoBox([string]$Adb, [string]$Dev) {
     $sh = { param($c) (& $Adb -s $Dev shell $c 2>$null | Out-String).Trim() }
@@ -401,11 +381,7 @@ function Leer-EstadoBox([string]$Adb, [string]$Dev) {
         $vistos += $mp
         $alm += [pscustomobject]@{ Nombre = $(if ($mp -eq '/data') { "Memoria interna" } else { "Tarjeta / USB ($($mp -replace '^/storage/',''))" }); TotalGb = [double]$c[1] / 1MB; LibreGb = [double]$c[3] / 1MB; Uso = $c[4] }
     }
-    $temps = @()
-    foreach ($l in ((& $sh "for z in /sys/class/thermal/thermal_zone*; do echo `$(cat `$z/type 2>/dev/null) `$(cat `$z/temp 2>/dev/null); done") -split "`n")) {
-        $p = $l.Trim() -split '\s+'
-        if ($p.Count -ge 2 -and $p[-1] -match '^-?\d+$') { $t = [double]$p[-1]; if ([math]::Abs($t) -gt 1000) { $t = $t / 1000 }; $temps += [pscustomobject]@{ Zona = $p[0]; C = $t } }
-    }
+    $temps = @(Leer-Temperaturas $Adb $Dev)
     $red = $null
     $wifi = & $sh "dumpsys wifi | grep -m1 mWifiInfo"
     if ($wifi -match 'RSSI: (-?\d+)') {
@@ -415,10 +391,11 @@ function Leer-EstadoBox([string]$Adb, [string]$Dev) {
     } elseif ((& $sh "cat /sys/class/net/eth0/operstate 2>/dev/null") -eq 'up') {
         $red = [pscustomobject]@{ Tipo = "cable"; Mbps = (& $sh 'cat /sys/class/net/eth0/speed 2>/dev/null') }
     }
-    $m = Medir-Box $Adb $Dev 2
+    $m = Medir-Box $Adb $Dev 5
+    $fis = Ram-FisicaMb (& $sh "cat /proc/iomem") (& $sh "cat /proc/zoneinfo") (& $sh "free -m")
     [pscustomobject]@{
         Modelo = (& $sh "getprop ro.product.model"); Android = (& $sh "getprop ro.build.version.release"); Sdk = (& $sh "getprop ro.build.version.sdk")
-        RamLibreMb = [math]::Round((& $kb 'MemAvailable') / 1024); RamTotalMb = [math]::Round((& $kb 'MemTotal') / 1024)
-        Almacenamiento = $alm; Temperaturas = $temps; Red = $red; CpuPct = $m.CpuPct; Nucleos = $m.Nucleos
+        RamLibreMb = $m.RamLibreMb; RamTotalMb = $(if ($fis) { $fis } else { [math]::Round((& $kb 'MemTotal') / 1024) })
+        Almacenamiento = $alm; Temperaturas = $temps; Red = $red; CpuPct = $m.CpuPct; Nucleos = $m.Nucleos; Procesos = $m.Procesos
     }
 }

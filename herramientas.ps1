@@ -197,8 +197,8 @@ function Estado-Box {
     $e = Leer-EstadoBox $Adb (Dev)
     Write-Host ""
     Write-Host ("  Modelo      : {0}  (Android {1}, SDK {2})" -f $e.Modelo, $e.Android, $e.Sdk)
-    Write-Host ("  RAM         : {0:N0} MB libres de {1:N0} MB (lo que informa el sistema; algunos boxes lo falsean)" -f $e.RamLibreMb, $e.RamTotalMb)
-    Write-Host ("  CPU         : {0} % en uso, {1} núcleos activos" -f $e.CpuPct, $e.Nucleos)
+    Write-Host ("  RAM         : {0:N0} MB libres de {1:N0} MB reales" -f $e.RamLibreMb, $e.RamTotalMb)
+    Write-Host ("  CPU         : {0} % en uso, {1} núcleos activos. El que más consume: {2}" -f $e.CpuPct, $e.Nucleos, (Texto-ProcesoTop $e))
     Write-Host "  Almacenamiento:"
     foreach ($a in $e.Almacenamiento) {
         $col = if ($a.LibreGb / [math]::Max($a.TotalGb, 0.001) -lt 0.1) { 'Yellow' } else { 'Gray' }

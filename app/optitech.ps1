@@ -752,7 +752,7 @@ function Armar-Resultado {
     $U.AntesDespues.Children.Clear()
     $v = { param($x, $suf) if ($null -ne $x -and "$x" -ne '') { "$x$suf" } else { "—" } }
     Tarjeta-AD "TEMPERATURA EN REPOSO" (& $v $antes.TempC " °C") (& $v $despues.TempC " °C") $false
-    Tarjeta-AD "CPU EN REPOSO" (& $v $antes.CpuPct " %") (& $v $despues.CpuPct " %") $false
+    Tarjeta-AD "CPU EN REPOSO" (& $v $antes.CpuPct " %") (& $v $despues.CpuPct " %") $false $(if (Texto-ProcesoTop $despues) { "Más consume: $(Texto-ProcesoTop $despues)" })
     Tarjeta-AD "RAM LIBRE" (& $v $antes.RamLibreMb " MB") (& $v $despues.RamLibreMb " MB") $false
     Tarjeta-AD "APPS BASURA" (& $v $ba "") (& $v $bd "") ($null -ne $bd -and [int]$bd -eq 0)
     # Resumen por módulo
@@ -794,7 +794,7 @@ function Armar-Resultado {
     $U.BtnRestaurar.IsEnabled = $App.Rest -and (Test-Path $App.Rest)
     $U.BtnDesactivar.IsEnabled = $App.Depuracion; Set-Texto $U.BtnDesactivarTexto $(if ($App.Depuracion) { "DESACTIVAR DEPURACIÓN" } else { "DEPURACIÓN DESACTIVADA ✓" })
 }
-function Tarjeta-AD([string]$titulo, [string]$a, [string]$d, [bool]$verde) {
+function Tarjeta-AD([string]$titulo, [string]$a, [string]$d, [bool]$verde, [string]$nota = "") {
     $b = New-Object Windows.Controls.Border; $b.Tag = 'cut:tl:16'; $b.BorderBrush = Pincel "#991944F1"; $b.BorderThickness = 1; $b.Background = Pincel "#8C0B1A4A"; $b.Padding = '20,18'; $b.Margin = '7'
     $sp = New-Object Windows.Controls.StackPanel
     $t = New-Object Windows.Controls.TextBlock; $t.Text = $titulo; $t.FontSize = 12; $t.FontWeight = 'Bold'; $t.Foreground = Pincel "#B9BFD3"; $t.Tag = 'ls:2'; Espaciar $t
@@ -803,7 +803,9 @@ function Tarjeta-AD([string]$titulo, [string]$a, [string]$d, [bool]$verde) {
     $r2 = New-Object Windows.Documents.Run "  →  "; $r2.Foreground = Pincel "#D2A75A"; $r2.FontSize = 18; $r2.BaselineAlignment = 'Center'
     $r3 = New-Object Windows.Documents.Run $d; $r3.FontSize = 40; $r3.FontFamily = $Recursos["FMontX"]; if ($verde) { $r3.Foreground = Pincel "#3DDC84" }
     $fila.Inlines.Add($r1); $fila.Inlines.Add($r2); $fila.Inlines.Add($r3)
-    [void]$sp.Children.Add($t); [void]$sp.Children.Add($fila); $b.Child = $sp
+    [void]$sp.Children.Add($t); [void]$sp.Children.Add($fila)
+    if ($nota) { $n = New-Object Windows.Controls.TextBlock; $n.Text = $nota; $n.FontSize = 12; $n.TextWrapping = 'Wrap'; $n.Margin = '0,6,0,0'; $n.Foreground = Pincel "#D2A75A"; [void]$sp.Children.Add($n) }
+    $b.Child = $sp
     $b.Add_SizeChanged({ param($s, $e) Clip-Cortes $s })
     [void]$U.AntesDespues.Children.Add($b)
 }
@@ -947,8 +949,8 @@ function Herr-Estado {
         param($T, $e)
         if (-not $e) { return }
         Log-Tarea $T 'TITULO' "$($e.Modelo) · Android $($e.Android) (SDK $($e.Sdk))"
-        Log-Tarea $T 'INFO' ("RAM        : {0:N0} MB libres de {1:N0} MB (lo que informa el sistema)" -f $e.RamLibreMb, $e.RamTotalMb)
-        Log-Tarea $T 'INFO' ("CPU        : {0} % en uso, {1} núcleos activos" -f $e.CpuPct, $e.Nucleos)
+        Log-Tarea $T 'INFO' ("RAM        : {0:N0} MB libres de {1:N0} MB reales" -f $e.RamLibreMb, $e.RamTotalMb)
+        Log-Tarea $T 'INFO' ("CPU        : {0} % en uso, {1} núcleos activos. El que más consume: {2}" -f $e.CpuPct, $e.Nucleos, (Texto-ProcesoTop $e))
         foreach ($a in $e.Almacenamiento) { Log-Tarea $T $(if ($a.LibreGb / [math]::Max($a.TotalGb, 0.001) -lt 0.1) { 'AVISO' } else { 'INFO' }) ("{0}: {1:N1} GB libres de {2:N1} GB ({3})" -f $a.Nombre, $a.LibreGb, $a.TotalGb, $a.Uso) }
         foreach ($z in $e.Temperaturas) { Log-Tarea $T $(if ($z.C -ge 85) { 'MAL' } elseif ($z.C -ge 75) { 'AVISO' } else { 'OK' }) ("Temperatura {0}: {1:N1} °C {2}" -f $z.Zona, $z.C, $(if ($z.C -ge 85) { "MUY CALIENTE: revisar ventilación" } elseif ($z.C -ge 75) { "caliente" } else { "normal" })) }
         if (-not @($e.Temperaturas).Count) { Log-Tarea $T 'INFO' "Temperatura: este box no la informa" }
