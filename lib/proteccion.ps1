@@ -1,14 +1,18 @@
 ﻿# REGLA DE MÁXIMA PRIORIDAD: las apps que instaló el CLIENTE no se tocan nunca (ni desinstalar, ni deshabilitar, ni ocultar).
 # (se carga con: . lib\proteccion.ps1; la usan optimizar.ps1 y lib\diagnostico.ps1)
 #
-# Orden de prioridad para decidir si una app de usuario se puede quitar (Motivo-NoQuitar):
-#   1. Paquete EXACTO en listas\proteger.txt (pkg:)  -> nunca se toca.
-#   2. App del cliente (Detectar-AppsCliente)          -> nunca se toca.
-#   3. Paquete EXACTO en listas\bloat_conocido.txt    -> se puede quitar (con backup y confirmación).
-#      El nombre exacto de bloat_conocido GANA sobre las palabras clave (kw:) de proteger.txt.
-#   4. Coincide con una palabra clave (kw:) de proteger.txt -> protegida (solo apps que no están por nombre
-#      en ninguna de las dos listas).
-#   5. Cualquier otra app de usuario -> no se toca, sin preguntar.
+# DOS NIVELES de protección:
+#   Nivel 1, listas\proteger_duro.txt: NUNCA se puede elegir (junto con launcher original, perfil, juegos, malware de sistema).
+#   Nivel 2, listas\recomendadas.txt: apps útiles. Sin tildar; se pueden quitar con confirmación y copia del APK.
+# Orden para decidir qué se puede hacer con una app (Armar-CatalogoApps):
+#   1. Nombre exacto (pkg:) en proteger_duro.txt, perfil, launcher original, juegos, malware de sistema -> nunca.
+#   2. App de sistema -> nunca se quita (si no es protegida ni recomendada, se puede ocultar en FLauncher).
+#   3. Nombre exacto en bloat_conocido.txt (no recomendada ni del cliente) -> basura (tildada) o Cine/IPTV (sin tildar).
+#      El nombre exacto de bloat_conocido GANA sobre las palabras clave (kw:) de proteger_duro.txt.
+#   4. Palabra clave (kw:) de proteger_duro.txt -> nunca (salvo nombre exacto en recomendadas.txt).
+#   5. App del cliente -> sin tildar, confirmación extra.
+#   6. recomendadas.txt -> sin tildar, confirmación "Es una app útil, ¿seguro?".
+#   7. Cualquier otra app de usuario -> "Preinstaladas por el fabricante", sin tildar.
 #
 # App del cliente = app de usuario (no de sistema) que:
 #   - instaló Play Store (com.android.vending), Downloader (com.esaba.downloader) o el instalador de paquetes (APK), o
@@ -42,25 +46,34 @@ function Leer-ListaKit([string]$Kit, [string]$Archivo) {
     @(Get-Content -Encoding UTF8 $f | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith('#') })
 }
 
-# listas\proteger.txt -> {Kw (palabras clave, minúsculas), Pkg (paquetes exactos)}
-function Leer-Proteccion([string]$Kit) {
-    $l = Leer-ListaKit $Kit 'proteger.txt'
+# Lista con líneas "kw:" y "pkg:" -> {Kw (palabras clave, minúsculas), Pkg (paquetes exactos)}
+function Leer-ListaKwPkg([string]$Kit, [string]$Archivo) {
+    $l = @(Leer-ListaKit $Kit $Archivo)
     [pscustomobject]@{
         Kw  = @($l | Where-Object { $_.StartsWith('kw:') } | ForEach-Object { $_.Substring(3).Trim().ToLower() } | Where-Object { $_ })
         Pkg = @($l | Where-Object { $_.StartsWith('pkg:') } | ForEach-Object { $_.Substring(4).Trim() } | Where-Object { $_ })
     }
 }
 
-# Paquete EXACTO en proteger.txt (pkg:).
+# Nivel 1: listas\proteger_duro.txt. Si falta o está vacía NO se sigue: sin ella se podría elegir cualquier cosa.
+function Leer-Proteccion([string]$Kit) {
+    $r = Leer-ListaKwPkg $Kit 'proteger_duro.txt'
+    if (-not $r.Kw.Count -or -not $r.Pkg.Count) { throw "Falta listas\proteger_duro.txt o está vacío: el kit está incompleto. Copialo de nuevo entero (no se tocó nada en el box)." }
+    $r
+}
+# Nivel 2: listas\recomendadas.txt (apps útiles).
+function Leer-Recomendadas([string]$Kit) { Leer-ListaKwPkg $Kit 'recomendadas.txt' }
+
+# Paquete EXACTO de la lista (pkg:).
 function Protegido-PorNombre([string]$Paquete, $Prot) { [bool]($Prot -and $Prot.Pkg -contains $Paquete) }
-# Palabra clave de proteger.txt (kw:) en el paquete (o en el nombre visible, si se conoce).
+# Palabra clave de la lista (kw:) en el paquete (o en el nombre visible, si se conoce).
 function Coincide-PalabraProteger([string]$Paquete, $Prot, [string]$Nombre = "") {
     if (-not $Prot) { return $false }
     $t = "$Paquete $Nombre".ToLower()
     foreach ($k in $Prot.Kw) { if ($t.Contains($k)) { return $true } }
     return $false
 }
-# ¿Coincide con proteger.txt? (paquete exacto o palabra clave). Para ocultar en FLauncher y otros usos generales.
+# ¿Coincide con la lista? (paquete exacto o palabra clave).
 function Coincide-Proteger([string]$Paquete, $Prot, [string]$Nombre = "") {
     (Protegido-PorNombre $Paquete $Prot) -or (Coincide-PalabraProteger $Paquete $Prot $Nombre)
 }
@@ -209,24 +222,16 @@ function Detectar-AppsCliente($Info, [string]$Kit) {
     $res
 }
 
-# ¿Se puede quitar esta app de usuario? Aplica el orden de prioridad de arriba.
-# Devuelve "" si se puede, o el motivo por el que NO se toca.
-function Motivo-NoQuitar([string]$Paquete, $Bloat, $Prot, $AppsCliente) {
-    if (Protegido-PorNombre $Paquete $Prot) { return "protegida por nombre exacto en listas\proteger.txt" }
-    if (@($AppsCliente | Where-Object { $_.paquete -eq $Paquete }).Count) { return "app del cliente" }
-    if (Es-BloatExacto $Paquete $Bloat) { return "" }
-    if (Coincide-PalabraProteger $Paquete $Prot) { return "coincide con una palabra clave de listas\proteger.txt" }
-    return "no está en listas\bloat_conocido.txt"
-}
-
 # ================================================================ "Elegir apps": el técnico elige qué quitar u ocultar
 # Grupos (en este orden):
 #   basura     - paquete exacto de bloat_conocido.txt (app de usuario, no del cliente): TILDADA por defecto.
 #   iptv       - bloat_conocido.txt con categoría "IPTV/cine precargada" (no del cliente): SIN tildar, con nota.
 #   fabrica    - app de usuario que ya estaba al primer arranque o que instaló un servicio del box (con aviso del
-#                instalador), y YouTube de TV si ya está SmartTube: sin tildar.
+#                instalador): sin tildar.
+#   recomendada - recomendadas.txt (Kodi, Netflix, YouTube, SmartTube...): sin tildar; si se tilda, confirmación
+#                "Es una app útil, ¿seguro?".
 #   cliente    - app de usuario instalada por el cliente: sin tildar; si se tilda, confirmación extra.
-#   protegida  - proteger.txt (nombre exacto o palabra clave), perfil, launcher, juegos/emuladores, Play Store,
+#   protegida  - proteger_duro.txt (nombre exacto o palabra clave), perfil, launcher, juegos/emuladores, Play Store,
 #                malware que no se puede quitar: visible pero GRISADA (no se puede elegir).
 #   sistema    - app de sistema con ícono: solo "Ocultar en FLauncher" (nunca se quita).
 $script:CategoriaIptv = 'IPTV/cine precargada'
@@ -235,6 +240,7 @@ $script:GruposApps = [ordered]@{
     basura    = "Basura y publicidad conocida"
     iptv      = "Cine/IPTV precargada"
     fabrica   = "Preinstaladas por el fabricante"
+    recomendada = "Apps útiles (recomendado dejarlas)"
     cliente   = "Instaladas por el cliente"
     protegida = "Protegidas (no se pueden elegir)"
     sistema   = "Apps de sistema (solo ocultar en FLauncher)"
@@ -273,14 +279,14 @@ function Leer-AppsConIcono([string]$Adb, [string]$Dev) {
 }
 
 # Arma la lista de apps para la pantalla "Elegir apps". Devuelve objetos:
-#   {paquete, nombre, tamano_mb, instalada, instalador, grupo, accion ('quitar'|'ocultar'|''), marcado, elegible, motivo, que_es, aviso, del_cliente}
+#   {paquete, nombre, tamano_mb, instalada, instalador, grupo, accion ('quitar'|'ocultar'|''), marcado, elegible, motivo, que_es, aviso, del_cliente, recomendada}
 function Armar-CatalogoApps {
     param($Info, [string]$Kit, $Prot, $Bloat, $AppsCliente, [string[]]$Instalados, [string[]]$ProtegerExtra = @(), [string[]]$KwJuegos = @(),
           [hashtable]$Tamanos = @{}, [string[]]$ConIcono = @(), [string[]]$OcultarSugeridas = @(), [bool]$PuedeOcultar = $false,
           [string]$MotivoNoOcultar = "", $DescPerfil = $null)
     $nombres = Leer-NombresApps $Kit
     $malw = @{}; foreach ($l in (Leer-ListaKit $Kit 'malware_conocido.txt')) { $c = $l.Split('|'); if ($c[0] -eq 'pkg') { $malw[$c[1]] = $c[2] } }
-    $sosp = Leer-InstaladoresSospechosos $Kit; $conoc = Leer-AppsConocidas $Kit
+    $sosp = Leer-InstaladoresSospechosos $Kit; $conoc = Leer-AppsConocidas $Kit; $Rec = Leer-Recomendadas $Kit
     $haySmart = @($Instalados | Where-Object { $script:PaquetesSmartTube -contains $_ }).Count -gt 0
     $primera = Primera-Configuracion $Info; $limite = if ($primera) { $primera.AddHours($script:MargenPrimeraConfigHoras) } else { $null }
     $res = @()
@@ -291,7 +297,8 @@ function Armar-CatalogoApps {
         $b = @($Bloat | Where-Object { $_.paquete -eq $pkg }) | Select-Object -First 1
         $desc = if ($DescPerfil -and $DescPerfil[$pkg]) { $DescPerfil[$pkg] } elseif ($b) { $b.que_es } elseif ($malw[$pkg]) { $malw[$pkg] } elseif ($conoc[$pkg]) { $conoc[$pkg].que_es } else { "" }
         $fab = if ($sistema) { "" } else { Motivo-Fabricante $pkg $Info $sosp }
-        # YouTube de TV de fábrica con SmartTube instalado (si lo instaló el cliente después, sigue protegido)
+        # YouTube de TV de fábrica con SmartTube instalado: lleva una nota (si estaba al primer arranque no es del cliente,
+        # aunque después lo haya actualizado Play Store)
         $ytFab = $pkg -eq $script:YouTubeTv -and -not $sistema -and $haySmart -and (-not $cli -or ($limite -and $i.primera -and $i.primera -le $limite))
         if ($ytFab) { $cli = $null }
         $l = $pkg.ToLower()
@@ -300,26 +307,32 @@ function Armar-CatalogoApps {
         # Protecciones fuertes (nombre exacto, perfil, launcher, juegos, malware de sistema)
         # (ojo: PowerShell no distingue mayúsculas; esta variable NO puede llamarse $prot, pisaría el parámetro $Prot)
         $motivoProt = ""
-        if (Protegido-PorNombre $pkg $Prot) { $motivoProt = "proteger.txt (nombre exacto)" }
+        if (Protegido-PorNombre $pkg $Prot) { $motivoProt = "proteger_duro.txt (nombre exacto)" }
         elseif ($malw[$pkg] -and $sistema) { $motivoProt = "malware de sistema: no se puede quitar sin riesgo" }
         elseif ($ProtegerExtra -contains $pkg) { $motivoProt = "perfil del box / launcher original" }
         elseif (@($KwJuegos | Where-Object { $_ -and $l.Contains($_) }).Count) { $motivoProt = "juego / emulador" }
+        $recPkg = Protegido-PorNombre $pkg $Rec; $esRec = $recPkg -or (Coincide-PalabraProteger $pkg $Rec)
+        $bloatOk = $b -and -not $cli -and -not $recPkg
         $grupo = ""; $accion = ""; $marcado = $false; $elegible = $false; $motivo = ""; $aviso = ""
         if ($motivoProt) { $grupo = 'protegida'; $motivo = $motivoProt }
         elseif ($sistema) {
-            if (Coincide-PalabraProteger $pkg $Prot) { $grupo = 'protegida'; $motivo = "proteger.txt (palabra clave)" }
+            if (Coincide-PalabraProteger $pkg $Prot) { $grupo = 'protegida'; $motivo = "proteger_duro.txt (palabra clave)" }
+            elseif ($esRec) { $grupo = 'protegida'; $motivo = "app útil, pero viene como app de sistema: no se quita" }
             else {
                 $grupo = 'sistema'; $accion = 'ocultar'; $elegible = $PuedeOcultar
                 $marcado = $PuedeOcultar -and ($OcultarSugeridas -contains $pkg)
                 $motivo = if ($PuedeOcultar) { "solo se puede ocultar en FLauncher" } else { $MotivoNoOcultar }
             }
         }
-        elseif ($b -and -not $cli -and $b.categoria -eq $script:CategoriaIptv) { $grupo = 'iptv'; $accion = 'quitar'; $elegible = $true; $motivo = $script:NotaIptv; $aviso = (@($script:NotaIptv, $fab) | Where-Object { $_ }) -join ' · ' }
-        elseif ($b -and -not $cli) { $grupo = 'basura'; $accion = 'quitar'; $elegible = $true; $marcado = $true; $motivo = "bloat_conocido.txt"; $aviso = $fab }
-        elseif ($ytFab) { $grupo = 'fabrica'; $accion = 'quitar'; $elegible = $true; $motivo = $script:NotaYouTubeTv; $aviso = $motivo }
-        elseif ($fab) { $grupo = 'fabrica'; $accion = 'quitar'; $elegible = $true; $motivo = $fab; $aviso = $fab }
-        elseif (Coincide-PalabraProteger $pkg $Prot) { $grupo = 'protegida'; $motivo = "proteger.txt (palabra clave)" }
+        elseif ($bloatOk -and $b.categoria -eq $script:CategoriaIptv) { $grupo = 'iptv'; $accion = 'quitar'; $elegible = $true; $motivo = $script:NotaIptv; $aviso = (@($script:NotaIptv, $fab) | Where-Object { $_ }) -join ' · ' }
+        elseif ($bloatOk) { $grupo = 'basura'; $accion = 'quitar'; $elegible = $true; $marcado = $true; $motivo = "bloat_conocido.txt"; $aviso = $fab }
+        elseif (-not $recPkg -and (Coincide-PalabraProteger $pkg $Prot)) { $grupo = 'protegida'; $motivo = "proteger_duro.txt (palabra clave)" }
         elseif ($cli) { $grupo = 'cliente'; $accion = 'quitar'; $elegible = $true; $motivo = $cli.por }
+        elseif ($esRec) {
+            $grupo = 'recomendada'; $accion = 'quitar'; $elegible = $true; $motivo = "recomendadas.txt"
+            $aviso = (@($(if ($ytFab) { $script:NotaYouTubeTv }), $fab) | Where-Object { $_ }) -join ' · '
+        }
+        elseif ($fab) { $grupo = 'fabrica'; $accion = 'quitar'; $elegible = $true; $motivo = $fab; $aviso = $fab }
         else { $grupo = 'fabrica'; $accion = 'quitar'; $elegible = $true; $motivo = "estaba al primer arranque" }
         if ($cli -and $grupo -eq 'protegida') { $motivo += " · instalada por el cliente" }
         if ($conoc[$pkg] -and $grupo -ne 'iptv') { $aviso = (@($conoc[$pkg].veredicto, $aviso) | Where-Object { $_ }) -join ' · ' }
@@ -328,7 +341,7 @@ function Armar-CatalogoApps {
             tamano_mb = $(if ($Tamanos.ContainsKey($pkg)) { $Tamanos[$pkg] } else { $null })
             instalada = $(if ($i -and $i.primera) { $i.primera.ToString('yyyy-MM-dd') } else { "" })
             instalador = $(if ($i -and $i.instalador) { $i.instalador } elseif ($sistema) { "sistema" } else { "adb / desconocido" })
-            grupo = $grupo; accion = $accion; marcado = $marcado; elegible = $elegible; motivo = $motivo; aviso = $aviso; del_cliente = [bool]$cli
+            grupo = $grupo; accion = $accion; marcado = $marcado; elegible = $elegible; motivo = $motivo; aviso = $aviso; del_cliente = [bool]$cli; recomendada = [bool]$esRec
         }
     }
     $orden = @($script:GruposApps.Keys)

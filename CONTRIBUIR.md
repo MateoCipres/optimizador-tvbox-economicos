@@ -37,8 +37,9 @@ Reglas para aceptar un perfil:
 ## Listas
 
 - `listas/malware_conocido.txt`: `tipo|valor|descripción|nivel` (nivel 1 = app de usuario que se puede quitar; 2-3 = grave / de sistema, solo se informa).
-- `listas/proteger.txt`: palabras clave (`kw:`) y paquetes (`pkg:`) que nunca se tocan. Ante cualquier coincidencia, protegida.
-- `listas/bloat_conocido.txt`: `paquete|qué es|categoría` (categoría opcional: `proxy`, o `IPTV/cine precargada`, que va en grupo propio y sin tildar). Las **únicas** apps de usuario que se pueden proponer quitar (si no coinciden con `proteger.txt` y no las instaló el cliente).
+- `listas/proteger_duro.txt` (nivel 1): palabras clave (`kw:`) y paquetes (`pkg:`) que **nunca** se pueden elegir. Solo sistema, launchers, Play Store / Google y malware que no se puede quitar. Si falta, el kit se frena.
+- `listas/recomendadas.txt` (nivel 2): apps útiles, mismo formato. Aparecen sin tildar y se pueden quitar con confirmación y copia del APK.
+- `listas/bloat_conocido.txt`: `paquete|qué es|categoría` (categoría opcional: `proxy`, o `IPTV/cine precargada`, que va en grupo propio y sin tildar). Las **únicas** apps de usuario que el kit propone quitar, si no están por nombre exacto en `proteger_duro.txt` o `recomendadas.txt` y no las instaló el cliente.
 - `listas/instaladores_sospechosos.txt`: `paquete|qué es`. Servicios del box que instalan apps solos: lo que instalan va a "Preinstaladas por el fabricante", no a las del cliente. Solo clasifica, no quita nada.
 - `listas/apps_conocidas.txt`: `paquete | nombre | qué es | veredicto` (basura / IPTV precargada / útil / desconocida). Catálogo de apps ya analizadas; solo informa, no tilda ni quita.
 - `listas/servidores_bloquear.txt`: `dominio|IP|paquete`. Tabla "Servidores para bloquear en tu router" del informe del cliente, si el box tenía ese paquete. Solo informa.

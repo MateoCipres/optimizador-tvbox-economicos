@@ -33,7 +33,7 @@ No hace falta saber usarla: este programa da las órdenes por vos y te muestra t
 2. **Muestra un plan** y pregunta si querés seguir.
 3. Si aceptás, paso a paso y preguntando cada vez:
    - animaciones más rápidas, y fecha, hora y zona horaria automáticas;
-   - **quita apps basura de usuario conocidas**: solo las de `listas\bloat_conocido.txt` que no coincidan con `listas\proteger.txt` y que no sean del cliente (guarda una copia de cada una antes);
+   - **quita apps basura de usuario conocidas**: solo las de `listas\bloat_conocido.txt` que no estén protegidas (`listas\proteger_duro.txt`) ni sean del cliente, y las que el técnico tilde en "Elegir apps" (guarda una copia de cada una antes);
    - instala **SmartTube** (YouTube para TV sin publicidad);
    - instala **FLauncher** (launcher liviano) con tu fondo de pantalla y una fila de favoritos, y oculta las apps que molestan;
    - en boxes con perfil probado: quita el video o la animación de arranque (reversible).
@@ -47,7 +47,7 @@ No hace falta saber usarla: este programa da las órdenes por vos y te muestra t
 
 ## ¿Qué NO hace? (nunca)
 
-- ❌ **Tocar las apps que instaló el cliente** (prioridad máxima): ni desinstalar, ni deshabilitar, ni ocultar. Ver [Apps del cliente](#apps-del-cliente-no-se-tocan-nunca).
+- ❌ **Tocar por su cuenta las apps que instaló el cliente**: ni desinstalar, ni deshabilitar, ni ocultar. Solo se quitan si el técnico las tilda y confirma. Ver [qué apps se pueden quitar](#qué-apps-se-pueden-quitar-del-cliente-protegidas-y-útiles).
 - ❌ Formatear, hacer factory reset ni flashear.
 - ❌ Tocar la **tarjeta de memoria** (ROMs, partidas) ni `/system`.
 - ❌ Desinstalar o deshabilitar **apps de sistema**.
@@ -184,19 +184,21 @@ Sin `--perfil`, el programa busca solo un perfil que coincida con el box. Si no 
 | 2 | Malware dentro del sistema, pero hay root: se puede mitigar con cuidado. |
 | 3 | Malware de sistema que maneja el control o corre como sistema, o sin root: **solo mitigar y avisar al cliente** (cuenta de Google secundaria, bloquear IPs en el router). |
 
-## Apps del cliente: no se tocan nunca
+## Qué apps se pueden quitar: del cliente, protegidas y útiles
 
-Regla de máxima prioridad, en `lib/proteccion.ps1`:
+Reglas en `lib/proteccion.ps1` (el orden exacto está al principio de ese archivo):
 
-- Una app de usuario **solo** se puede quitar si está en `listas/bloat_conocido.txt` **y** no coincide con `listas/proteger.txt` **y** no es del cliente. Cualquier otra app de usuario queda intacta, sin preguntar.
+- El kit solo **propone** (tilda) quitar las apps de usuario de `listas/bloat_conocido.txt` que no estén protegidas ni sean del cliente. Todo lo demás aparece **sin tildar** en "Elegir apps": si nadie lo tilda, queda intacto. Las del cliente piden una confirmación extra.
 - **App del cliente** = app de usuario instalada por Play Store (`com.android.vending`), Downloader (`com.esaba.downloader`) o el instalador de paquetes (APK), o instalada (también por adb) **después de la primera configuración del box** (`pm list packages -i` y `firstInstallTime`; la primera configuración es la instalación más vieja de las apps de sistema, + 1 hora). Si la instaló un servicio del box, no cuenta como del cliente (punto siguiente).
 - **Preinstaladas por el fabricante** = apps que instaló un servicio del box y no el cliente: el instalador está en `listas/instaladores_sospechosos.txt` o `listas/malware_conocido.txt`, o es una app de sistema que no es Play Store, Downloader, el instalador de paquetes ni adb, o es una app que vino por esa misma vía. Aparecen en "Elegir apps" **sin tildar**, con un aviso de quién las instaló. `listas/apps_conocidas.txt` agrega nombre, descripción y veredicto de las ya analizadas (solo informa).
 - **Cine/IPTV precargada** (UniTV, UniTVnet, YouCine; categoría `IPTV/cine precargada` en `listas/bloat_conocido.txt`): grupo propio en "Elegir apps", **sin tildar**, con la nota "Preguntá al cliente si la usa o la paga". Si la instaló el cliente, cuenta como del cliente.
 - **Proxy** (categoría `proxy`): si aparece una app que usa el internet del cliente, el informe del cliente lo explica en una sección propia, con lo que se hizo y lo que falta.
-- **YouTube de TV** (`com.google.android.youtube.tv`): si SmartTube está instalado, también aparece ahí sin tildar; si no, sigue protegido.
+- **YouTube de TV** (`com.google.android.youtube.tv`): está entre las apps útiles; si SmartTube está instalado, avisa que ya lo reemplaza.
 - Se muestran como **"Apps del cliente (no se tocan)"** en el diagnóstico, en el plan, en la app (fila CLIENTE de la ficha) y en los informes técnico y del cliente. Tampoco se ocultan en FLauncher.
-- `listas/proteger.txt` protege además SmartTube, Downloader, Vertex, Kodi, VLC, MX Player, Netflix (oficial y mods), Disney+, Prime Video, Flow y YouTube, y las palabras clave **mod, player, stream, iptv, tv, play**: ante cualquier coincidencia, protegida. (Por eso `com.master.tv.market` y `com.android.mgstv`, aunque son basura conocida, hoy no se quitan.)
-- Apps modificadas o de origen no oficial (nombre con "mod", firma distinta a la de `listas/firmas_oficiales.txt`, instaladas por APK): no se tocan; el informe técnico las marca como **"origen no oficial"**, solo como dato.
+- **Nivel 1, `listas/proteger_duro.txt`: nunca se puede elegir.** Launchers, FLauncher, teclados, root, Play Store, servicios de Google y el malware que no se puede quitar sin riesgo. También, sin estar en la lista: launcher original, juegos y emuladores, lo que marque el perfil y las apps de sistema (nunca se desinstalan). Si el archivo falta, el kit se frena.
+- **Nivel 2, `listas/recomendadas.txt`: apps útiles.** Kodi, AirScreen, Netflix, YouTube, SmartTube, Downloader, VLC, MX Player, Vertex, Disney+, Prime Video, Flow, Pluto TV y Twitch. Aparecen en "Elegir apps" **sin tildar**; se pueden quitar con confirmación ("Es una app útil, ¿seguro?") y copia del APK. Si vienen como app de sistema, quedan protegidas.
+- Tener **mod, player, stream o iptv** en el nombre ya no protege por sí solo: esas apps aparecen sin tildar, en "Preinstaladas por el fabricante" o "Instaladas por el cliente".
+- Apps modificadas o de origen no oficial (nombre con "mod", firma distinta a la de `listas/firmas_oficiales.txt`, instaladas por APK): no se proponen quitar; el informe técnico las marca como **"origen no oficial"**, solo como dato.
 
 ## Menú Herramientas (`INICIAR.bat` → 3)
 
@@ -333,7 +335,7 @@ Los informes de boxes nuevos son lo más útil. Ver [CONTRIBUIR.md](CONTRIBUIR.m
   - FLauncher with a custom wallpaper and favorites;
   - on boxes with a tested profile, removal of the boot animation via `/data/local.prop`.
 - **Never does:** factory reset, flashing, uninstalling or disabling system apps, writing to the SD card or `/system`, or touching games, emulators, the stock launcher or unknown packages.
-- **Top-priority rule: apps the customer installed are never touched** (no uninstall, disable or hide). A user app can only be removed if it is in `listas/bloat_conocido.txt`, does not match `listas/proteger.txt` and was not installed by the customer (Play Store, Downloader, APK/adb, or installed after the box's first setup). They are listed as "Apps del cliente (no se tocan)" in the diagnostic, the app and the reports.
+- **Top-priority rule: apps the customer installed are never touched on the kit's own initiative**. The kit only pre-selects known bloat (`listas/bloat_conocido.txt`) that the customer did not install. Useful apps (`listas/recomendadas.txt`) and customer apps are listed unticked and need an extra confirmation; `listas/proteger_duro.txt`, games, launcher and system apps can never be selected for removal. Customer apps come from Play Store, Downloader, APK/adb, or installed after the box's first setup. They are listed as "Apps del cliente (no se tocan)" in the diagnostic, the app and the reports.
 - **Box answers ping but port 5555 is closed** (e.g. an "Android 14.1" MX10 with only "USB debugging"): it detects it and shows 3 fixes in order (reboot; open the port from a root terminal app; USB A-A cable to the OTG port + `adb tcpip 5555`), and offers to run `adb tcpip 5555` itself when a box is connected over USB.
 - **Device profiles** live in `perfiles/`. Unknown boxes run in *safe mode* and produce a zip to share so a profile can be created.
 - **Downloads** (`descargas.bat`) fetch adb, FLauncher, SmartTube and scrcpy from their official sources and verify SHA256. No third-party binaries are in the repo.

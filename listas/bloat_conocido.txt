@@ -5,9 +5,9 @@
 #   IPTV/cine precargada    -> grupo "Cine/IPTV precargada", SIN tildar: "Preguntá al cliente si la usa o la paga"
 #
 # Orden de prioridad (lib\proteccion.ps1):
-#   1. Si el paquete está por nombre EXACTO en listas\proteger.txt (pkg:) -> no se toca.
+#   1. Si el paquete está por nombre EXACTO en listas\proteger_duro.txt o listas\recomendadas.txt (pkg:) -> no se toca.
 #   2. Si la instaló el cliente (Play Store, Downloader, APK/adb, o después de la primera configuración) -> no se toca.
-#   3. Paquete EXACTO de esta lista -> se puede quitar. Gana sobre las palabras clave (kw:) de proteger.txt.
+#   3. Paquete EXACTO de esta lista -> se puede quitar. Gana sobre las palabras clave (kw:) de proteger_duro.txt.
 #   Además tiene que ser app de usuario (las de sistema nunca se desinstalan).
 # Cualquier app de usuario que NO esté acá queda intacta, sin preguntar.
 #

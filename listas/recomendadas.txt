@@ -1,0 +1,59 @@
+# NIVEL 2 - APPS ÚTILES / RECOMENDADAS: aparecen en "Elegir apps" SIN tildar. Se PUEDEN tildar y quitar, con
+# confirmación ("Es una app útil, ¿seguro?") y con copia del APK antes.
+# "pkg:" = paquete exacto. "kw:" = palabra clave (versiones modificadas u otras ediciones).
+# - Si la instaló el cliente, va al grupo "Instaladas por el cliente" (sin tildar, con la confirmación del cliente).
+# - Si viene como app de SISTEMA, no se puede quitar: queda protegida.
+# - Lo que NUNCA se tiene que poder elegir va en listas\proteger_duro.txt (nivel 1).
+
+# SmartTube
+kw:smarttube
+pkg:org.smarttube.stable
+pkg:org.smarttube.beta
+pkg:com.teamsmart.videomanager.tv
+pkg:com.liskovsoft.smarttubetv
+pkg:com.liskovsoft.smarttubetv.beta
+# Downloader (AFTVnews)
+kw:downloader
+pkg:com.esaba.downloader
+# Kodi
+kw:kodi
+pkg:org.xbmc.kodi
+# AirScreen (recibe la pantalla del celular)
+kw:airscreen
+pkg:com.ionitech.airscreen
+# Netflix (oficial y mods)
+kw:netflix
+pkg:com.netflix.mediaclient
+pkg:com.netflix.ninja
+# YouTube
+kw:youtube
+pkg:com.google.android.youtube
+pkg:com.google.android.youtube.tv
+pkg:com.google.android.youtube.tvkids
+pkg:com.google.android.youtube.tvmusic
+# Google TV / Play Películas
+pkg:com.google.android.videos
+# VLC
+kw:vlc
+pkg:org.videolan.vlc
+# MX Player
+kw:mxtech
+kw:mxplayer
+pkg:com.mxtech.videoplayer.ad
+pkg:com.mxtech.videoplayer.pro
+pkg:com.mxtech.videoplayer.television
+# Vertex
+kw:vertex
+# Disney+
+kw:disney
+pkg:com.disney.disneyplus
+# Prime Video
+kw:amazonvideo
+kw:avod
+pkg:com.amazon.amazonvideo.livingroom
+pkg:com.amazon.avod.thirdpartyclient
+# Flow
+kw:flow
+# Otras apps de TV conocidas
+pkg:tv.pluto.android
+pkg:tv.twitch.android.app

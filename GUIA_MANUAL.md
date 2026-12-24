@@ -270,14 +270,17 @@ Es del cliente (no se toca) si:
   `com.master.accessibility`; ver listas\instaladores_sospechosos.txt), no la eligió el cliente:
   es preinstalada por el fabricante. Buscala en listas\apps_conocidas.txt y, si es IPTV, preguntale al cliente.
 
-Tampoco se tocan SmartTube, Downloader, Vertex, Kodi, VLC, MX Player, Netflix (oficial y mods),
-Disney+, Prime Video, Flow, YouTube, ni nada cuyo nombre tenga mod, player, stream, iptv, tv o play
-(listas\proteger.txt). Apps modificadas o de origen no oficial (nombre con "mod", firma distinta a la
-oficial, instaladas por APK): tampoco se tocan; el informe técnico las marca como "origen no oficial"
+Nunca se tocan (listas\proteger_duro.txt): launcher de fábrica, juegos y emuladores, Play Store,
+servicios de Google, apps de sistema y el malware que no se puede quitar sin riesgo.
+
+Apps útiles (listas\recomendadas.txt): Kodi, AirScreen, Netflix, YouTube, SmartTube, Downloader, VLC,
+MX Player, Vertex, Disney+, Prime Video, Flow. Lo normal es dejarlas. Se pueden quitar si el cliente no
+las usa, siempre con el backup del APK hecho antes (paso 4). Apps modificadas o de origen no oficial (nombre con "mod", firma distinta a la
+oficial, instaladas por APK): no se quitan salvo que el cliente lo pida; el informe técnico las marca como "origen no oficial"
 solo como dato.
 
-A) Apps de USUARIO (aparecen con  pm list packages -3): SOLO las de listas\bloat_conocido.txt,
-   que no coincidan con listas\proteger.txt y que no sean del cliente.
+A) Apps de USUARIO (aparecen con  pm list packages -3): las de listas\bloat_conocido.txt
+   que no sean del cliente, y las útiles que el cliente confirme que no usa. Nunca las de listas\proteger_duro.txt.
    Después del backup del APK (paso 4):
 
 ```
@@ -287,8 +290,7 @@ adb shell pm uninstall NOMBRE.DEL.PAQUETE
    Tiene que decir "Success".
    Ejemplo encontrado en estos boxes: apps que se instalan solas
    (com.master.xmessage, instalada por el malware de sistema).
-   (com.master.tv.market y com.android.mgstv también son basura, pero tienen "tv" en el nombre:
-   por la regla de proteger.txt quedan protegidas y no se sacan.)
+   También com.master.tv.market y com.android.mgstv.
    Si encontrás com.core.rss ("RssPlayer"): es un proxy que usa el internet del cliente. Sacala primero, junto
    con com.lssa.service, y avisale al cliente.
    IPTV/cine precargada (com.unitvnet.tvod, com.global.unitviptv, com.world.youcinetv): antes de sacarla,

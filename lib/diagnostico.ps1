@@ -340,7 +340,6 @@ $accActivos = P "settings.secure.enabled_accessibility_services"; if (-not $accA
 # Listas del kit
 function Leer-Lista($f) { Get-Content -Encoding UTF8 (Join-Path $Kit "listas\$f") | Where-Object { $_ -and -not $_.StartsWith('#') } }
 $mal = @(Leer-Lista "malware_conocido.txt" | ForEach-Object { $c = $_.Split('|'); [pscustomobject]@{ tipo=$c[0]; valor=$c[1]; desc=$c[2]; nivel=[int]$c[3] } })
-$prot = @(Leer-Lista "proteger.txt")
 $kwJuegos = ((Leer-Lista "juegos_keywords.txt") | ForEach-Object { [regex]::Escape($_.Trim()) }) -join '|'
 if (-not $kwJuegos) { $kwJuegos = 'game|emu|retro|arcade' }
 $vendorRx = '^(android$|com\.android\.|com\.google\.|com\.droidlogic|com\.amlogic|com\.rockchip|android\.rockchip|com\.softwinner|com\.allwinner|com\.mediatek|com\.mstar|com\.realtek|com\.hisilicon)'

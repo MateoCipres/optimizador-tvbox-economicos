@@ -17,7 +17,7 @@ Estados: ✅ probado completo · 🟡 solo diagnóstico / modo seguro · ❌ pro
 
 - Fecha y hora automáticas, zona horaria, animaciones a 0.5x.
 - 3 apps basura de usuario desinstaladas, con backup del APK: `com.master.xmessage`, `com.master.tv.market`, `com.android.mgstv` (IPTV disfrazada). No volvieron después de reiniciar.
-  *Desde el 2026-12-18 (regla "apps del cliente no se tocan"): `com.master.tv.market` y `com.android.mgstv` tienen "tv" en el nombre, palabra clave protegida en `listas/proteger.txt`, así que el kit ya no las quita. Solo propone `com.master.xmessage` (la instala el malware de sistema).*
+  *Desde el 2026-12-18 (regla "apps del cliente no se tocan"): `com.master.tv.market` y `com.android.mgstv` tienen "tv" en el nombre, palabra clave protegida en `listas/proteger.txt`, así que el kit no las quitaba. Desde el 2026-12-24 "tv" ya no es palabra clave y esa lista se dividió en `proteger_duro.txt` y `recomendadas.txt`: como están por nombre exacto en `bloat_conocido.txt`, se vuelven a proponer (salvo que las haya instalado el cliente).*
 - Sin video ni música de arranque (`/data/local.prop`, reversible): arranca en negro en ~40 s.
 - SmartTube instalado.
 - FLauncher como inicio, con fondo propio y una fila de Favoritos: GameBox (juegos), SmartTube, Netflix y Play Store.

@@ -140,7 +140,7 @@ function UI-Esperar([string]$Texto) {
 # $Catalogo: lista de lib\proteccion.ps1 (Armar-CatalogoApps). Devuelve la lista de paquetes elegidos.
 # Consola: lista numerada por grupos; se escriben los números separados por coma (ej. 1,3,5).
 #   Enter = lo tildado por defecto [x]; 0 = ninguna; sin teclado (entrada cortada) = ninguna.
-# App: ventana con casillas (la confirmación extra de las apps del cliente la pide la ventana).
+# App: ventana con casillas (la confirmación extra de las apps útiles y del cliente la pide la ventana).
 function UI-ElegirApps($Catalogo) {
     if (UI-EsApp) {
         $r = UI-EsperarRespuesta 'elegir-apps' ([pscustomobject]@{ Apps = @($Catalogo); Grupos = $script:GruposApps })
@@ -152,7 +152,7 @@ function UI-ElegirApps($Catalogo) {
     foreach ($g in $script:GruposApps.Keys) {
         $items = @($Catalogo | Where-Object { $_.grupo -eq $g }); if (-not $items.Count) { continue }
         Write-Host ""
-        Write-Host "  $($script:GruposApps[$g].ToUpper())" -ForegroundColor $(switch ($g) { 'basura' { 'Yellow' } 'iptv' { 'Magenta' } 'cliente' { 'Green' } 'protegida' { 'DarkGray' } default { 'Cyan' } })
+        Write-Host "  $($script:GruposApps[$g].ToUpper())" -ForegroundColor $(switch ($g) { 'basura' { 'Yellow' } 'iptv' { 'Magenta' } 'recomendada' { 'White' } 'cliente' { 'Green' } 'protegida' { 'DarkGray' } default { 'Cyan' } })
         foreach ($a in $items) {
             $txt = Texto-App $a
             if ($a.elegible) {
@@ -186,7 +186,12 @@ function UI-ElegirApps($Catalogo) {
         if ($a.grupo -eq 'cliente') {
             Write-Host ""
             Write-Host "  [!]  $($a.nombre) ($($a.paquete)): la instaló el CLIENTE ($($a.motivo))." -ForegroundColor Yellow
-            if (-not (UI-Preguntar "La instaló el cliente. ¿Seguro que la querés quitar?" $false)) { Write-Host "       No se toca: $($a.paquete)"; continue }
+            if (-not (UI-Preguntar "La instaló el cliente$(if ($a.recomendada) { ' y es una app útil' }). ¿Seguro que la querés quitar?" $false)) { Write-Host "       No se toca: $($a.paquete)"; continue }
+        }
+        elseif ($a.grupo -eq 'recomendada') {
+            Write-Host ""
+            Write-Host "  [!]  $($a.nombre) ($($a.paquete)): es una app útil, se recomienda dejarla." -ForegroundColor Yellow
+            if (-not (UI-Preguntar "Es una app útil, ¿seguro que la querés quitar? (antes se guarda una copia)" $false)) { Write-Host "       No se toca: $($a.paquete)"; continue }
         }
         $ok += $a.paquete
     }

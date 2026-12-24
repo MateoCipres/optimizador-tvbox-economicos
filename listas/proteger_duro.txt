@@ -1,0 +1,40 @@
+# NIVEL 1 - PROTECCIÓN DURA: lo que NUNCA se puede elegir en "Elegir apps" (ni quitar, ni ocultar, ni deshabilitar).
+# Las apps útiles (Kodi, Netflix, YouTube, SmartTube...) NO van acá: van en listas\recomendadas.txt (nivel 2).
+# "kw:" = palabra clave (si aparece en el nombre del paquete, se protege).
+# "pkg:" = paquete exacto.
+# Además se protegen siempre, sin estar en esta lista: el launcher original del box, lo que marque el perfil, los juegos y
+# emuladores (listas\juegos_keywords.txt), el malware de sistema (listas\malware_conocido.txt) y todas las apps de sistema
+# (nunca se desinstalan; algunas solo se pueden ocultar en FLauncher).
+# Si este archivo falta, el kit se frena: sin protección no trabaja.
+# ORDEN DE PRIORIDAD: ver lib\proteccion.ps1.
+
+# ---- Sistema: launchers, teclados, root, ajustes
+kw:launcher
+kw:inputmethod
+kw:keyboard
+kw:ime
+kw:superuser
+kw:magisk
+kw:settings
+kw:systemui
+kw:provider
+kw:webview
+kw:packageinstaller
+pkg:android
+pkg:com.android.shell
+# FLauncher: puede ser la pantalla de inicio del box (se saca con restaurar.bat, que antes vuelve al launcher original)
+pkg:me.efesser.flauncher
+
+# ---- Play Store y servicios de Google
+kw:gms
+kw:gsf
+kw:vending
+pkg:com.android.vending
+pkg:com.google.android.play.games
+pkg:com.google.android.tvlauncher
+pkg:com.google.android.leanbacklauncher
+pkg:com.google.android.apps.tv.launcherx
+
+# ---- Malware que corre como UID system y maneja el control/mouse: NO tocar (puede romper el control remoto).
+# Solo bloquear sus servidores en el router.
+pkg:com.master.accessibility

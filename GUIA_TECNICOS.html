@@ -200,8 +200,8 @@ Aceptá el cartel de Superuser si aparece y volvé a conectar desde la PC.</li>
 
 <h2 id="apps-cliente">Apps del cliente: no se tocan nunca</h2>
 <div class="card nunca">
-<p><b>Regla de máxima prioridad.</b> Las apps que instaló el cliente <b>no se desinstalan, no se deshabilitan ni se ocultan</b> en FLauncher. El programa no pregunta: directamente no las toca.</p>
-<p>Solo se puede quitar una app de usuario si está en <code>listas\bloat_conocido.txt</code> <b>y</b> no coincide con <code>listas\proteger.txt</code> <b>y</b> no es del cliente. Cualquier otra app de usuario queda intacta.</p>
+<p><b>Regla de máxima prioridad.</b> Las apps que instaló el cliente <b>no se desinstalan, no se deshabilitan ni se ocultan</b> por su cuenta. Aparecen sin tildar y, si tildás una, pide una confirmación extra: hacelo solo si el cliente te lo pidió.</p>
+<p>El programa solo propone quitar (tilda) la basura conocida de <code>listas\bloat_conocido.txt</code>. Todo lo demás aparece sin tildar en "Elegir apps": si no lo tildás, queda intacto.</p>
 </div>
 <p><b>Cómo detecta las apps del cliente</b> (con <code>pm list packages -i</code> y <code>firstInstallTime</code>): son apps de usuario que</p>
 <ul>
@@ -209,8 +209,13 @@ Aceptá el cartel de Superuser si aparece y volvé a conectar desde la PC.</li>
 <li>se instalaron <b>después de la primera configuración del box</b> (por adb o como sea). La primera configuración es la fecha de instalación más vieja de las apps de sistema (el primer arranque), más 1 hora de margen. Excepción: si las instaló un servicio del box (ej. <code>com.android.rockchips.netservice</code>, <code>com.master.accessibility</code>), no las eligió el cliente: van a <b>Preinstaladas por el fabricante</b> (sin tildar y con aviso del instalador), a <b>Cine/IPTV precargada</b> (sin tildar: preguntale al cliente si la usa o la paga) o, si son basura conocida, a <b>Basura</b> (tildadas).</li>
 </ul>
 <p>Se muestran como <b>"Apps del cliente (no se tocan)"</b> en el diagnóstico (consola), en la app (ficha del diagnóstico, fila CLIENTE), en el plan y en los informes (técnico y del cliente).</p>
-<p><b>Además, siempre protegidas</b> (<code>listas\proteger.txt</code>): SmartTube, Downloader, Vertex, Kodi, VLC, MX Player, Netflix (oficial y mods), Disney+, Prime Video, Flow y YouTube, y cualquier app cuyo nombre tenga <b>mod, player, stream, iptv, tv o play</b>. Ante cualquier coincidencia: protegida.</p>
-<p><b>Apps modificadas o de origen no oficial</b> (nombre con "mod", firma distinta a la oficial en <code>listas\firmas_oficiales.txt</code>, instaladas por APK): no se tocan. En el informe técnico figuran como <b>"origen no oficial"</b>, solo como dato.</p>
+<p><b>Dos niveles de protección:</b></p>
+<ul>
+<li><b>Nunca se pueden elegir</b> (<code>listas\proteger_duro.txt</code>): launcher de fábrica, FLauncher, juegos y emuladores, Play Store, servicios de Google, el malware que no se puede quitar sin riesgo y las apps de sistema (algunas solo se pueden ocultar en FLauncher). Aparecen grisadas.</li>
+<li><b>Apps útiles</b> (<code>listas\recomendadas.txt</code>): Kodi, AirScreen, Netflix, YouTube, SmartTube, Downloader, VLC, MX Player, Vertex, Disney+, Prime Video, Flow, Pluto TV y Twitch. Aparecen en "Elegir apps" <b>sin tildar</b>. Si las tildás, pregunta <b>"Es una app útil, ¿seguro?"</b> y antes de quitarlas guarda una copia (se reinstalan con <code>restaurar.bat</code>). Quitalas solo si el cliente no las usa.</li>
+</ul>
+<p>Ojo: tener <b>mod, player, stream o iptv</b> en el nombre ya no protege por sí solo. Esas apps aparecen sin tildar: preguntale al cliente antes de tildarlas.</p>
+<p><b>Apps modificadas o de origen no oficial</b> (nombre con "mod", firma distinta a la oficial en <code>listas\firmas_oficiales.txt</code>, instaladas por APK): el programa no propone quitarlas. En el informe técnico figuran como <b>"origen no oficial"</b>, solo como dato.</p>
 
 <h2 id="herramientas">Menú Herramientas (INICIAR.bat → 3)</h2>
 <p>Herramientas para el día a día del service. Usan solo <b>adb</b> (Google) y <b>scrcpy</b> (código abierto, Apache 2.0); no instalan nada en la PC ni dejan nada instalado en el box.</p>

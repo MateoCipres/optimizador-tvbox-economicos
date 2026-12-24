@@ -17,12 +17,13 @@
 #   - NUNCA desinstala apps de sistema, NUNCA usa "pm clear", "disable-user", factory reset ni flasheo.
 #   - NUNCA escribe en la micro SD / almacenamiento externo ni en /system.
 #   - NUNCA toca juegos/emuladores (listas\juegos_keywords.txt), el launcher original, lo protegido
-#     (listas\proteger.txt) ni paquetes desconocidos.
-#   - El TÉCNICO ELIGE qué apps quitar (pantalla "Elegir apps"): basura conocida tildada por defecto, preinstaladas y
-#     del cliente sin tildar (las del cliente piden confirmación extra), protegidas grisadas, y las de sistema solo se
-#     pueden ocultar en FLauncher. Prioridad: nombre exacto en proteger.txt > nombre exacto en bloat_conocido.txt >
+#     (listas\proteger_duro.txt) ni paquetes desconocidos.
+#   - El TÉCNICO ELIGE qué apps quitar (pantalla "Elegir apps"): basura conocida tildada por defecto; preinstaladas,
+#     útiles (listas\recomendadas.txt) y del cliente sin tildar (las útiles y las del cliente piden confirmación), protegidas grisadas, y las de sistema solo se
+#     pueden ocultar en FLauncher. Prioridad: nombre exacto en proteger_duro.txt > nombre exacto en bloat_conocido.txt >
 #     palabras clave (lib\proteccion.ps1). Backup del APK antes de quitar y todo en restaurar.bat.
-#   - Root y /data/local.prop solo con un perfil que coincida con el box. En modo seguro, nunca.
+#   - Root y /data/local.prop solo con un perfil que coincida con el box. En modo seguro, el root solo se usa para
+#     apagar la animación de FLauncher.
 #   - Genera salida\<modelo>_<fecha>\ con informe, backup, restaurar.bat, log y estado.json (resultado de cada
 #     paso: OK, FALLÓ, SALTEADO o PENDIENTE). Si el mismo box tiene una corrida con pasos fallidos o sin terminar,
 #     ofrece reintentar solo esos pasos (sin repetir diagnóstico ni plan).
@@ -344,7 +345,7 @@ $Elegidos = $null
 function Elegido([string]$m) { ($null -eq $script:Elegidos) -or ($script:Elegidos -contains $m) }
 
 # ---------------------------------------------------------------- protección
-$ProtLista = Leer-Proteccion $Raiz
+$ProtLista = Leer-Proteccion $Raiz; $Recomendadas = Leer-Recomendadas $Raiz
 $pkProt = @()
 $kwJuegos = @(Get-Content -Encoding UTF8 (Join-Path $Raiz "listas\juegos_keywords.txt") | Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object { $_.Trim().ToLower() })
 if ($Perfil -and $Perfil.proteger) { $pkProt += @($Perfil.proteger) }
@@ -353,11 +354,13 @@ $launcherPkg = ($diag.Launcher -split '/')[0]
 $InfoPk = Leer-InfoPaquetes $Adb $Dev
 $AppsCliente = @(Detectar-AppsCliente $InfoPk $Raiz)
 function EsDelCliente([string]$p) { @($AppsCliente | Where-Object { $_.paquete -eq $p }).Count -gt 0 }
-# Protección que NADA puede saltear (ni la elección del técnico): nombre exacto en proteger.txt, perfil, launcher original, juegos.
+# Protección que NADA puede saltear (ni la elección del técnico): proteger_duro.txt (nombre exacto; palabra clave
+# salvo que esté por nombre exacto en recomendadas.txt o bloat_conocido.txt), perfil, launcher original, juegos.
 function Protegido([string]$p) {
     $l = $p.ToLower()
     if ($pkProt -contains $p -or $p -eq $launcherPkg) { return $true }
     if (Protegido-PorNombre $p $ProtLista) { return $true }
+    if ((Coincide-PalabraProteger $p $ProtLista) -and -not (Protegido-PorNombre $p $Recomendadas) -and -not (Es-BloatExacto $p (Leer-BloatConocido $Raiz))) { return $true }
     foreach ($k in $kwJuegos) { if ($l.Contains($k)) { return $true } }
     return $false
 }
@@ -387,7 +390,7 @@ $flOk = Test-Path $ApkFLauncher
 $flCfg = if ($Perfil -and $Perfil.instalar) { $Perfil.instalar.flauncher } else { $null }
 $ocultar = @()
 if ($Reintento) {
-    $ocultar = @(if ($sqlite) { if ($null -ne $ctx.ocultar) { $ctx.ocultar | Where-Object { $_ -and $todos -contains $_.paquete } } elseif ($Perfil) { $Perfil.ocultar_en_flauncher | Where-Object { $todos -contains $_.paquete -and -not (Coincide-Proteger $_.paquete $ProtLista) } } })
+    $ocultar = @(if ($sqlite) { if ($null -ne $ctx.ocultar) { $ctx.ocultar | Where-Object { $_ -and $todos -contains $_.paquete } } elseif ($Perfil) { $Perfil.ocultar_en_flauncher | Where-Object { $todos -contains $_.paquete -and -not (Coincide-Proteger $_.paquete $ProtLista) -and -not (Coincide-Proteger $_.paquete $Recomendadas) } } })
 } else {
     # Catálogo para "Elegir apps" (lib\proteccion.ps1): grupos, nombre, tamaño, fecha de instalación e instalador.
     $descPerfil = @{}; if ($Perfil) { foreach ($d in @($Perfil.desinstalar_apps_usuario) + @($Perfil.ocultar_en_flauncher)) { if ($d.paquete) { $descPerfil[$d.paquete] = $d.que_es } } }
@@ -408,6 +411,7 @@ function Aplicar-Eleccion([string[]]$Paquetes) {
     $q = @($el | Where-Object { $_.accion -eq 'quitar' }); $o = @($el | Where-Object { $_.accion -eq 'ocultar' })
     Info "Elegidas para quitar ($($q.Count)): $(if ($q.Count) { ($q | ForEach-Object { $_.paquete }) -join ', ' } else { 'ninguna' })"
     if ($o.Count) { Info "Elegidas para ocultar en FLauncher ($($o.Count)): $(($o | ForEach-Object { $_.paquete }) -join ', ')" }
+    $ut = @($q | Where-Object { $_.grupo -eq 'recomendada' }); if ($ut.Count) { Aviso "Incluye $($ut.Count) app(s) útil(es) (confirmado): $(($ut | ForEach-Object { $_.paquete }) -join ', ')" }
     $c = @($q | Where-Object { $_.del_cliente }); if ($c.Count) { Aviso "Incluye $($c.Count) app(s) instalada(s) por el cliente (confirmado): $(($c | ForEach-Object { $_.paquete }) -join ', ')" }
 }
 $localProp = $tieneRoot -and $Perfil.sin_animacion_arranque.aplicar

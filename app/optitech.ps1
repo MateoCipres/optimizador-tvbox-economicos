@@ -269,7 +269,7 @@ function Confirmar-App([string]$Titulo, [string]$Texto, [string]$Si = "SÍ", [st
 }
 
 # ================================================================== pantalla "ELEGIR APPS" (el técnico elige qué quitar u ocultar)
-# Grupos con casillas: basura (tildadas), del fabricante (con aviso del instalador) y del cliente (sin tildar; las del cliente piden confirmación extra),
+# Grupos con casillas: basura (tildadas), del fabricante (con aviso del instalador), útiles y del cliente (sin tildar; las útiles y las del cliente piden confirmación extra),
 # protegidas (grisadas) y de sistema (solo ocultar en FLauncher). Devuelve la lista de paquetes elegidos.
 function Elegir-AppsVentana($d) {
     $apps = @($d.Apps)
@@ -308,10 +308,10 @@ function Elegir-AppsVentana($d) {
         $tb = New-Object Windows.Controls.TextBlock; $tb.Tag = 'ls:2'; $tb.Text = $(if ($q + $o) { "CONFIRMAR ($($q + $o))" } else { "CONFIRMAR (NINGUNA)" }); $E.EConfirmar.Content = $tb
     }
     $grupos = $d.Grupos
-    foreach ($g in @('basura', 'iptv', 'fabrica', 'cliente', 'protegida', 'sistema')) {
+    foreach ($g in @('basura', 'iptv', 'fabrica', 'recomendada', 'cliente', 'protegida', 'sistema')) {
         $items = @($apps | Where-Object { $_.grupo -eq $g }); if (-not $items.Count) { continue }
         $h = New-Object Windows.Controls.TextBlock; $h.Text = ([string]$grupos.$g).ToUpper() + "  ($($items.Count))"; $h.FontSize = 13; $h.FontWeight = 'Bold'; $h.Margin = '0,10,0,6'
-        $h.Foreground = Pincel $(switch ($g) { 'basura' { "#E2BD78" } 'iptv' { "#C9A2FF" } 'cliente' { "#3DDC84" } 'protegida' { "#6B7393" } default { "#8FA8FF" } })
+        $h.Foreground = Pincel $(switch ($g) { 'basura' { "#E2BD78" } 'iptv' { "#C9A2FF" } 'recomendada' { "#F5F3F3" } 'cliente' { "#3DDC84" } 'protegida' { "#6B7393" } default { "#8FA8FF" } })
         [void]$E.ELista.Children.Add($h)
         foreach ($a in $items) {
             $chk = New-Object Windows.Controls.CheckBox; $chk.Style = $Recursos["Chk"]; $chk.Margin = '0,0,0,6'
@@ -332,11 +332,16 @@ function Elegir-AppsVentana($d) {
                 [void]$sp.Children.Add($ta); $chk.Content = $sp
             } else { $chk.Content = $gr }
             if (-not $a.elegible) { $chk.Opacity = 0.45; $chk.ToolTip = $a.motivo }
-            $chk.Add_Checked({ param($s, $e)
+            $chk.Add_Checked({ param($s, $evt)   # (no $e: taparía a $E, PowerShell no distingue mayúsculas)
                 $ap = $s.DataContext
                 if ($ap.grupo -eq 'cliente' -and -not $estado.Cargando) {
-                    $ok = Dialogo -Titulo "LA INSTALÓ EL CLIENTE" -Texto "$($ap.nombre) ($($ap.paquete)) la instaló el cliente ($($ap.motivo)). ¿Seguro que la querés quitar?" -Tipo 'alerta' -Duenio $w `
+                    $ok = Dialogo -Titulo "LA INSTALÓ EL CLIENTE" -Texto "$($ap.nombre) ($($ap.paquete)) la instaló el cliente ($($ap.motivo))$(if ($ap.recomendada) { ' y es una app útil' }). ¿Seguro que la querés quitar?" -Tipo 'alerta' -Duenio $w `
                         -Botones @(@{ Texto = "NO"; Valor = $false; Estilo = 'linea'; Cancelar = $true; Defecto = $true }, @{ Texto = "SÍ, QUITARLA"; Valor = $true; Estilo = 'azul' })
+                    $App.EnDialogo = $true
+                    if (-not $ok) { $s.IsChecked = $false }
+                } elseif ($ap.grupo -eq 'recomendada' -and -not $estado.Cargando) {
+                    $ok = Dialogo -Titulo "ES UNA APP ÚTIL" -Texto "$($ap.nombre) ($($ap.paquete)) es una app útil, ¿seguro que la querés quitar? Antes se guarda una copia del APK." -Tipo 'alerta' -Duenio $w `
+                        -Botones @(@{ Texto = "NO, DEJARLA"; Valor = $false; Estilo = 'linea'; Cancelar = $true; Defecto = $true }, @{ Texto = "SÍ, QUITARLA"; Valor = $true; Estilo = 'azul' })
                     $App.EnDialogo = $true
                     if (-not $ok) { $s.IsChecked = $false }
                 }
