@@ -13,8 +13,11 @@
 # App del cliente = app de usuario (no de sistema) que:
 #   - instaló Play Store (com.android.vending), Downloader (com.esaba.downloader) o el instalador de paquetes (APK), o
 #   - se instaló DESPUÉS de la primera configuración del box (firstInstallTime), por adb o por cualquier otro medio.
-#     Excepción: si la instaló una app de listas\malware_conocido.txt (ej. com.master.accessibility), no la eligió el
-#     cliente: no cuenta como suya. Ante la duda, cuenta como del cliente (no se toca).
+#     Excepción: si la instaló un servicio del box (Motivo-Fabricante), no la eligió el cliente: no cuenta como suya.
+#     Ante la duda, cuenta como del cliente (no se toca).
+# Instalada por el fabricante = la instaló un paquete de listas\instaladores_sospechosos.txt o malware_conocido.txt,
+# cualquier app de SISTEMA que no sea Play Store, Downloader, instalador de paquetes ni adb, o una app que a su vez vino
+# por esa vía (ej. netservice -> com.lssa.service -> com.core.rss). Va a "Preinstaladas por el fabricante", sin tildar.
 # La "primera configuración" es el primer arranque del box: la fecha de instalación más vieja de las apps de sistema,
 # más 1 hora de margen (las apps de fábrica de /system/preinstall se instalan en ese primer arranque).
 
@@ -23,7 +26,14 @@ $script:InstaladoresCliente = [ordered]@{
     'com.esaba.downloader'               = 'Downloader'
     'com.google.android.packageinstaller' = 'instalador de paquetes (APK)'
     'com.android.packageinstaller'       = 'instalador de paquetes (APK)'
+    'com.android.apkinstaller'           = 'instalador de APK del box (Rockchip)'
 }
+# adb: algunos Android anotan com.android.shell como instalador. No es del fabricante: decide la fecha de instalación.
+$script:InstaladoresAdb = @('com.android.shell')
+# YouTube oficial de TV: si alguno de estos SmartTube está instalado, se puede elegir (sin tildar).
+$script:YouTubeTv = 'com.google.android.youtube.tv'
+$script:PaquetesSmartTube = @('org.smarttube.stable', 'org.smarttube.beta', 'com.teamsmart.videomanager.tv', 'com.liskovsoft.smarttubetv', 'com.liskovsoft.smarttubetv.beta')
+$script:NotaYouTubeTv = "SmartTube ya lo reemplaza; dejalo si el cliente transmite desde el celular"
 $script:MargenPrimeraConfigHoras = 1
 
 function Leer-ListaKit([string]$Kit, [string]$Archivo) {
@@ -57,10 +67,10 @@ function Coincide-Proteger([string]$Paquete, $Prot, [string]$Nombre = "") {
 # Paquete EXACTO en bloat_conocido.txt.
 function Es-BloatExacto([string]$Paquete, $Bloat) { @($Bloat | Where-Object { $_.paquete -eq $Paquete }).Count -gt 0 }
 
-# listas\bloat_conocido.txt (paquete|qué es) -> lista de {paquete, que_es}
+# listas\bloat_conocido.txt (paquete|qué es|categoría) -> lista de {paquete, que_es, categoria}
 function Leer-BloatConocido([string]$Kit) {
     @(Leer-ListaKit $Kit 'bloat_conocido.txt' | ForEach-Object {
-        $c = $_.Split('|'); if ($c[0].Trim()) { [pscustomobject]@{ paquete = $c[0].Trim(); que_es = $(if ($c.Count -gt 1) { $c[1].Trim() } else { "app basura conocida" }) } }
+        $c = $_.Split('|'); if ($c[0].Trim()) { [pscustomobject]@{ paquete = $c[0].Trim(); que_es = $(if ($c.Count -gt 1) { $c[1].Trim() } else { "app basura conocida" }); categoria = $(if ($c.Count -gt 2) { $c[2].Trim() } else { "" }) } }
     })
 }
 
@@ -72,6 +82,50 @@ function Leer-FirmasOficiales([string]$Kit) {
         $p = $c[0].Trim(); if (-not $h[$p]) { $h[$p] = @() }; $h[$p] += $c[1].Trim().ToLower()
     }
     $h
+}
+
+# Instaladores que no son del cliente: listas\instaladores_sospechosos.txt + paquetes de malware_conocido.txt -> paquete -> qué es
+function Leer-InstaladoresSospechosos([string]$Kit) {
+    $h = @{}
+    foreach ($l in (Leer-ListaKit $Kit 'malware_conocido.txt')) { $c = $l.Split('|'); if ($c[0] -eq 'pkg') { $h[$c[1].Trim()] = "malware conocido" } }
+    foreach ($l in (Leer-ListaKit $Kit 'instaladores_sospechosos.txt')) { $c = $l.Split('|'); $h[$c[0].Trim()] = $(if ($c.Count -gt 1) { $c[1].Trim() } else { "instalador sospechoso" }) }
+    $h
+}
+
+# listas\apps_conocidas.txt (paquete | nombre | qué es | veredicto) -> hashtable paquete -> {nombre, que_es, veredicto}
+function Leer-AppsConocidas([string]$Kit) {
+    $h = @{}
+    foreach ($l in (Leer-ListaKit $Kit 'apps_conocidas.txt')) {
+        $c = @($l.Split('|') | ForEach-Object { $_.Trim() }); if ($c.Count -lt 4 -or -not $c[0]) { continue }
+        $h[$c[0]] = [pscustomobject]@{ nombre = $c[1]; que_es = $c[2]; veredicto = $c[3] }
+    }
+    $h
+}
+
+# ¿La instaló un servicio del box y no el cliente? Devuelve el aviso, o "" si no.
+function Motivo-Fabricante([string]$Paquete, $Info, $Sospechosos) {
+    $directo = if ($Info[$Paquete]) { [string]$Info[$Paquete].instalador } else { "" }
+    $ins = $directo; $vistos = @($Paquete)
+    while ($ins -and $vistos -notcontains $ins) {
+        if ($script:InstaladoresCliente.Contains($ins) -or $script:InstaladoresAdb -contains $ins) { return "" }
+        $que = if ($Sospechosos[$ins]) { $Sospechosos[$ins] } elseif ($Info[$ins] -and $Info[$ins].sistema) { "servicio del sistema" } else { "" }
+        if ($que) {
+            if ($ins -eq $directo) { return "la instaló $ins ($que), no el cliente" }
+            return "la instaló $directo, que vino de $ins ($que); no el cliente"
+        }
+        $vistos += $ins
+        $ins = if ($Info[$ins]) { [string]$Info[$ins].instalador } else { "" }
+    }
+    return ""
+}
+
+# Apps de usuario instaladas por un servicio del box: {paquete, instalador, por, instalada}
+function Detectar-AppsFabricante($Info, [string]$Kit) {
+    $sosp = Leer-InstaladoresSospechosos $Kit
+    foreach ($p in ($Info.Values | Where-Object { -not $_.sistema } | Sort-Object paquete)) {
+        $m = Motivo-Fabricante $p.paquete $Info $sosp; if (-not $m) { continue }
+        [pscustomobject]@{ paquete = $p.paquete; instalador = $p.instalador; por = $m; instalada = $(if ($p.primera) { $p.primera.ToString('yyyy-MM-dd HH:mm') } else { "" }) }
+    }
 }
 
 function Convertir-Fecha([string]$s) {
@@ -124,7 +178,7 @@ function Primera-Configuracion($Info) {
 function Detectar-AppsCliente($Info, [string]$Kit) {
     $primera = Primera-Configuracion $Info
     $limite = if ($primera) { $primera.AddHours($script:MargenPrimeraConfigHoras) } else { $null }
-    $instMalware = @(Leer-ListaKit $Kit 'malware_conocido.txt' | ForEach-Object { $c = $_.Split('|'); if ($c[0] -eq 'pkg') { $c[1] } })
+    $sosp = Leer-InstaladoresSospechosos $Kit
     $firmas = Leer-FirmasOficiales $Kit
     $res = @()
     foreach ($p in ($Info.Values | Sort-Object paquete)) {
@@ -132,7 +186,7 @@ function Detectar-AppsCliente($Info, [string]$Kit) {
         $ins = [string]$p.instalador
         $por = ""
         if ($script:InstaladoresCliente.Contains($ins)) { $por = "instalada con $($script:InstaladoresCliente[$ins])" }
-        elseif ($limite -and $p.primera -and $p.primera -gt $limite -and $instMalware -notcontains $ins) {
+        elseif ($limite -and $p.primera -and $p.primera -gt $limite -and -not (Motivo-Fabricante $p.paquete $Info $sosp)) {
             $por = if ($ins) { "instalada por $ins después de la primera configuración" } else { "instalada por adb / instalación directa después de la primera configuración" }
         }
         if (-not $por) { continue }
@@ -159,3 +213,126 @@ function Motivo-NoQuitar([string]$Paquete, $Bloat, $Prot, $AppsCliente) {
     if (Coincide-PalabraProteger $Paquete $Prot) { return "coincide con una palabra clave de listas\proteger.txt" }
     return "no está en listas\bloat_conocido.txt"
 }
+
+# ================================================================ "Elegir apps": el técnico elige qué quitar u ocultar
+# Grupos (en este orden):
+#   basura     - paquete exacto de bloat_conocido.txt (app de usuario, no del cliente): TILDADA por defecto.
+#   iptv       - bloat_conocido.txt con categoría "IPTV/cine precargada" (no del cliente): SIN tildar, con nota.
+#   fabrica    - app de usuario que ya estaba al primer arranque o que instaló un servicio del box (con aviso del
+#                instalador), y YouTube de TV si ya está SmartTube: sin tildar.
+#   cliente    - app de usuario instalada por el cliente: sin tildar; si se tilda, confirmación extra.
+#   protegida  - proteger.txt (nombre exacto o palabra clave), perfil, launcher, juegos/emuladores, Play Store,
+#                malware que no se puede quitar: visible pero GRISADA (no se puede elegir).
+#   sistema    - app de sistema con ícono: solo "Ocultar en FLauncher" (nunca se quita).
+$script:CategoriaIptv = 'IPTV/cine precargada'
+$script:NotaIptv = "Preguntá al cliente si la usa o la paga"
+$script:GruposApps = [ordered]@{
+    basura    = "Basura y publicidad conocida"
+    iptv      = "Cine/IPTV precargada"
+    fabrica   = "Preinstaladas por el fabricante"
+    cliente   = "Instaladas por el cliente"
+    protegida = "Protegidas (no se pueden elegir)"
+    sistema   = "Apps de sistema (solo ocultar en FLauncher)"
+}
+
+# Nombre visible: listas\nombres_apps.txt (paquete|Nombre), si no apps_conocidas.txt; si no está, se arma con el paquete.
+function Leer-NombresApps([string]$Kit) {
+    $h = @{}; $con = Leer-AppsConocidas $Kit; foreach ($k in $con.Keys) { $h[$k] = $con[$k].nombre }
+    foreach ($l in (Leer-ListaKit $Kit 'nombres_apps.txt')) { $c = $l.Split('|'); if ($c.Count -ge 2) { $h[$c[0].Trim()] = $c[1].Trim() } }; $h
+}
+function Nombre-Visible([string]$Paquete, $Nombres) {
+    if ($Nombres -and $Nombres[$Paquete]) { return $Nombres[$Paquete] }
+    $ruido = 'com|org|net|tv|me|io|app|apps|android|google|mobile|client|mediaclient|stable|beta|free|pro|lite|ad|main|player'
+    $seg = @($Paquete.Split('.') | Where-Object { $_ -and $_ -notmatch "^($ruido)$" })
+    $n = if ($seg.Count) { $seg[-1] } else { $Paquete.Split('.')[-1] }
+    return ($n.Substring(0, 1).ToUpper() + $n.Substring(1))
+}
+
+# Tamaño del APK de cada paquete (MB), en una sola llamada: "pm list packages -f" + stat.
+function Leer-TamanosApk([string]$Adb, [string]$Dev) {
+    $h = @{}
+    $cmd = 'pm list packages -f -u | while IFS= read -r l; do p=${l#package:}; f=${p%=*}; n=${p##*=}; s=$(stat -c %s "$f" 2>/dev/null); echo "$n ${s:-0}"; done'
+    $r = Invoke-AdbRaw $Adb ("-s $Dev shell " + (ConvertTo-ArgWin $cmd))
+    foreach ($l in ($r -split "`n")) { if ($l.Trim() -match '^(\S+)\s+(\d+)$') { $h[$Matches[1]] = [math]::Round([double]$Matches[2] / 1MB, 1) } }
+    $h
+}
+
+# Paquetes con ícono en el menú (Android TV o celular): solo esos tiene sentido ocultar en FLauncher.
+function Leer-AppsConIcono([string]$Adb, [string]$Dev) {
+    $pk = @()
+    foreach ($cat in 'android.intent.category.LEANBACK_LAUNCHER', 'android.intent.category.LAUNCHER') {
+        $r = Invoke-AdbRaw $Adb "-s $Dev shell cmd package query-activities --brief -a android.intent.action.MAIN -c $cat"
+        foreach ($l in ($r -split "`n")) { if ($l.Trim() -match '^([A-Za-z][\w.]+)/[\w.$]+$') { $pk += $Matches[1] } }
+    }
+    @($pk | Select-Object -Unique)
+}
+
+# Arma la lista de apps para la pantalla "Elegir apps". Devuelve objetos:
+#   {paquete, nombre, tamano_mb, instalada, instalador, grupo, accion ('quitar'|'ocultar'|''), marcado, elegible, motivo, que_es, aviso, del_cliente}
+function Armar-CatalogoApps {
+    param($Info, [string]$Kit, $Prot, $Bloat, $AppsCliente, [string[]]$Instalados, [string[]]$ProtegerExtra = @(), [string[]]$KwJuegos = @(),
+          [hashtable]$Tamanos = @{}, [string[]]$ConIcono = @(), [string[]]$OcultarSugeridas = @(), [bool]$PuedeOcultar = $false,
+          [string]$MotivoNoOcultar = "", $DescPerfil = $null)
+    $nombres = Leer-NombresApps $Kit
+    $malw = @{}; foreach ($l in (Leer-ListaKit $Kit 'malware_conocido.txt')) { $c = $l.Split('|'); if ($c[0] -eq 'pkg') { $malw[$c[1]] = $c[2] } }
+    $sosp = Leer-InstaladoresSospechosos $Kit; $conoc = Leer-AppsConocidas $Kit
+    $haySmart = @($Instalados | Where-Object { $script:PaquetesSmartTube -contains $_ }).Count -gt 0
+    $primera = Primera-Configuracion $Info; $limite = if ($primera) { $primera.AddHours($script:MargenPrimeraConfigHoras) } else { $null }
+    $res = @()
+    foreach ($pkg in ($Instalados | Sort-Object -Unique)) {
+        $i = $Info[$pkg]
+        $sistema = if ($i) { [bool]$i.sistema } else { $true }    # sin datos: se trata como de sistema (nunca se quita)
+        $cli = @($AppsCliente | Where-Object { $_.paquete -eq $pkg }) | Select-Object -First 1
+        $b = @($Bloat | Where-Object { $_.paquete -eq $pkg }) | Select-Object -First 1
+        $desc = if ($DescPerfil -and $DescPerfil[$pkg]) { $DescPerfil[$pkg] } elseif ($b) { $b.que_es } elseif ($malw[$pkg]) { $malw[$pkg] } elseif ($conoc[$pkg]) { $conoc[$pkg].que_es } else { "" }
+        $fab = if ($sistema) { "" } else { Motivo-Fabricante $pkg $Info $sosp }
+        # YouTube de TV de fábrica con SmartTube instalado (si lo instaló el cliente después, sigue protegido)
+        $ytFab = $pkg -eq $script:YouTubeTv -and -not $sistema -and $haySmart -and (-not $cli -or ($limite -and $i.primera -and $i.primera -le $limite))
+        if ($ytFab) { $cli = $null }
+        $l = $pkg.ToLower()
+        # Apps de sistema: solo se muestran las que tienen ícono en el menú (o sugeridas por el perfil, o malware conocido)
+        if ($sistema -and -not ($ConIcono -contains $pkg -or $OcultarSugeridas -contains $pkg -or $malw[$pkg])) { continue }
+        # Protecciones fuertes (nombre exacto, perfil, launcher, juegos, malware de sistema)
+        # (ojo: PowerShell no distingue mayúsculas; esta variable NO puede llamarse $prot, pisaría el parámetro $Prot)
+        $motivoProt = ""
+        if (Protegido-PorNombre $pkg $Prot) { $motivoProt = "proteger.txt (nombre exacto)" }
+        elseif ($malw[$pkg] -and $sistema) { $motivoProt = "malware de sistema: no se puede quitar sin riesgo" }
+        elseif ($ProtegerExtra -contains $pkg) { $motivoProt = "perfil del box / launcher original" }
+        elseif (@($KwJuegos | Where-Object { $_ -and $l.Contains($_) }).Count) { $motivoProt = "juego / emulador" }
+        $grupo = ""; $accion = ""; $marcado = $false; $elegible = $false; $motivo = ""; $aviso = ""
+        if ($motivoProt) { $grupo = 'protegida'; $motivo = $motivoProt }
+        elseif ($sistema) {
+            if (Coincide-PalabraProteger $pkg $Prot) { $grupo = 'protegida'; $motivo = "proteger.txt (palabra clave)" }
+            else {
+                $grupo = 'sistema'; $accion = 'ocultar'; $elegible = $PuedeOcultar
+                $marcado = $PuedeOcultar -and ($OcultarSugeridas -contains $pkg)
+                $motivo = if ($PuedeOcultar) { "solo se puede ocultar en FLauncher" } else { $MotivoNoOcultar }
+            }
+        }
+        elseif ($b -and -not $cli -and $b.categoria -eq $script:CategoriaIptv) { $grupo = 'iptv'; $accion = 'quitar'; $elegible = $true; $motivo = $script:NotaIptv; $aviso = (@($script:NotaIptv, $fab) | Where-Object { $_ }) -join ' · ' }
+        elseif ($b -and -not $cli) { $grupo = 'basura'; $accion = 'quitar'; $elegible = $true; $marcado = $true; $motivo = "bloat_conocido.txt"; $aviso = $fab }
+        elseif ($ytFab) { $grupo = 'fabrica'; $accion = 'quitar'; $elegible = $true; $motivo = $script:NotaYouTubeTv; $aviso = $motivo }
+        elseif ($fab) { $grupo = 'fabrica'; $accion = 'quitar'; $elegible = $true; $motivo = $fab; $aviso = $fab }
+        elseif (Coincide-PalabraProteger $pkg $Prot) { $grupo = 'protegida'; $motivo = "proteger.txt (palabra clave)" }
+        elseif ($cli) { $grupo = 'cliente'; $accion = 'quitar'; $elegible = $true; $motivo = $cli.por }
+        else { $grupo = 'fabrica'; $accion = 'quitar'; $elegible = $true; $motivo = "estaba al primer arranque" }
+        if ($cli -and $grupo -eq 'protegida') { $motivo += " · instalada por el cliente" }
+        if ($conoc[$pkg] -and $grupo -ne 'iptv') { $aviso = (@($conoc[$pkg].veredicto, $aviso) | Where-Object { $_ }) -join ' · ' }
+        $res += [pscustomobject]@{
+            paquete = $pkg; nombre = (Nombre-Visible $pkg $nombres); que_es = $desc
+            tamano_mb = $(if ($Tamanos.ContainsKey($pkg)) { $Tamanos[$pkg] } else { $null })
+            instalada = $(if ($i -and $i.primera) { $i.primera.ToString('yyyy-MM-dd') } else { "" })
+            instalador = $(if ($i -and $i.instalador) { $i.instalador } elseif ($sistema) { "sistema" } else { "adb / desconocido" })
+            grupo = $grupo; accion = $accion; marcado = $marcado; elegible = $elegible; motivo = $motivo; aviso = $aviso; del_cliente = [bool]$cli
+        }
+    }
+    $orden = @($script:GruposApps.Keys)
+    @($res | Sort-Object @{ e = { $orden.IndexOf($_.grupo) } }, nombre)
+}
+
+# Texto de una línea para mostrar una app (consola y diálogos).
+function Texto-App($a) {
+    $t = if ($null -ne $a.tamano_mb) { "$($a.tamano_mb) MB" } else { "? MB" }
+    "{0} ({1}) · {2} · {3} · {4}" -f $a.nombre, $a.paquete, $t, $(if ($a.instalada) { $a.instalada } else { "fecha ?" }), $a.instalador
+}
+

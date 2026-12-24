@@ -268,6 +268,96 @@ function Confirmar-App([string]$Titulo, [string]$Texto, [string]$Si = "SÍ", [st
     return [bool](Dialogo -Titulo $Titulo -Texto $Texto -Cartel $Cartel -Lineas $Lineas -Tipo $Tipo -Botones $b)
 }
 
+# ================================================================== pantalla "ELEGIR APPS" (el técnico elige qué quitar u ocultar)
+# Grupos con casillas: basura (tildadas), del fabricante (con aviso del instalador) y del cliente (sin tildar; las del cliente piden confirmación extra),
+# protegidas (grisadas) y de sistema (solo ocultar en FLauncher). Devuelve la lista de paquetes elegidos.
+function Elegir-AppsVentana($d) {
+    $apps = @($d.Apps)
+    $x = @"
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize" Width="1060" Height="720"
+  ShowInTaskbar="False" WindowStartupLocation="CenterOwner" UseLayoutRounding="True">
+  <Border Tag="cut:tlbr:16" BorderBrush="#1944F1" BorderThickness="1" Background="#0A1640" Padding="28,22">
+    <DockPanel TextElement.FontFamily="$((Fuente 'Montserrat'))" TextElement.Foreground="#F5F3F3">
+      <StackPanel DockPanel.Dock="Top">
+        <TextBlock x:Name="ETitulo" FontFamily="$((Fuente 'Cinzel'))" FontWeight="Bold" FontSize="26" Tag="ls:4" Text="ELEGIR APPS"/>
+        <TextBlock Margin="0,8,0,0" FontSize="13" TextWrapping="Wrap" Foreground="#B9BFD3" Text="Tildá las apps a QUITAR (se guarda una copia del APK y se pueden reinstalar con restaurar.bat). Las de sistema solo se pueden OCULTAR en FLauncher. Las grisadas están protegidas."/>
+      </StackPanel>
+      <DockPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" LastChildFill="False">
+        <TextBlock x:Name="EResumen" DockPanel.Dock="Left" VerticalAlignment="Center" FontSize="13" Foreground="#E2BD78"/>
+        <Button x:Name="EConfirmar" DockPanel.Dock="Right" Margin="12,0,0,0" Padding="24,14" FontSize="14"/>
+        <Button x:Name="ENinguna" DockPanel.Dock="Right" Padding="20,13"/>
+      </DockPanel>
+      <Border Margin="0,14,0,0" BorderBrush="#991944F1" BorderThickness="1" Background="#D902040E" Padding="14,10">
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="ELista"/></ScrollViewer>
+      </Border>
+    </DockPanel>
+  </Border>
+</Window>
+"@
+    $w = [Windows.Markup.XamlReader]::Parse($x)
+    try { $w.Resources.MergedDictionaries.Add($Recursos) } catch {}
+    $E = @{}; foreach ($n in 'ETitulo', 'EResumen', 'EConfirmar', 'ENinguna', 'ELista') { $E[$n] = $w.FindName($n) }
+    $E.EConfirmar.Style = $Recursos['BtnAzul']; $E.EConfirmar.Tag = 'cut:para:14'
+    $E.ENinguna.Style = $Recursos['BtnLinea']; $E.ENinguna.Content = "NO QUITAR NI OCULTAR NADA"
+    $estado = @{ Listo = $false; Cajas = @() }
+    $actualizar = {
+        $q = @($estado.Cajas | Where-Object { $_.IsChecked -and $_.DataContext.accion -eq 'quitar' }).Count
+        $o = @($estado.Cajas | Where-Object { $_.IsChecked -and $_.DataContext.accion -eq 'ocultar' }).Count
+        $E.EResumen.Text = "Quitar: $q · Ocultar en FLauncher: $o"
+        $tb = New-Object Windows.Controls.TextBlock; $tb.Tag = 'ls:2'; $tb.Text = $(if ($q + $o) { "CONFIRMAR ($($q + $o))" } else { "CONFIRMAR (NINGUNA)" }); $E.EConfirmar.Content = $tb
+    }
+    $grupos = $d.Grupos
+    foreach ($g in @('basura', 'iptv', 'fabrica', 'cliente', 'protegida', 'sistema')) {
+        $items = @($apps | Where-Object { $_.grupo -eq $g }); if (-not $items.Count) { continue }
+        $h = New-Object Windows.Controls.TextBlock; $h.Text = ([string]$grupos.$g).ToUpper() + "  ($($items.Count))"; $h.FontSize = 13; $h.FontWeight = 'Bold'; $h.Margin = '0,10,0,6'
+        $h.Foreground = Pincel $(switch ($g) { 'basura' { "#E2BD78" } 'iptv' { "#C9A2FF" } 'cliente' { "#3DDC84" } 'protegida' { "#6B7393" } default { "#8FA8FF" } })
+        [void]$E.ELista.Children.Add($h)
+        foreach ($a in $items) {
+            $chk = New-Object Windows.Controls.CheckBox; $chk.Style = $Recursos["Chk"]; $chk.Margin = '0,0,0,6'
+            $chk.IsChecked = [bool]$a.marcado; $chk.IsEnabled = [bool]$a.elegible; $chk.DataContext = $a
+            $gr = New-Object Windows.Controls.Grid
+            foreach ($wd in '*', '90', '110', '260') { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = $wd; $gr.ColumnDefinitions.Add($c) }
+            $t1 = New-Object Windows.Controls.TextBlock; $t1.TextTrimming = 'CharacterEllipsis'; $t1.FontSize = 13
+            $r1 = New-Object Windows.Documents.Run $a.nombre; $r1.FontWeight = 'Bold'; $t1.Inlines.Add($r1)
+            $r2 = New-Object Windows.Documents.Run "  $($a.paquete)"; $r2.Foreground = Pincel "#B9BFD3"; $r2.FontFamily = 'Consolas'; $t1.Inlines.Add($r2)
+            if ($a.accion -eq 'ocultar') { $r3 = New-Object Windows.Documents.Run "  · OCULTAR"; $r3.Foreground = Pincel "#8FA8FF"; $t1.Inlines.Add($r3) }
+            $t1.ToolTip = (@($a.que_es, $a.motivo) | Where-Object { $_ }) -join "`n"
+            $cols = @($(if ($null -ne $a.tamano_mb) { "$($a.tamano_mb) MB" } else { "? MB" }), $(if ($a.instalada) { $a.instalada } else { "fecha ?" }), [string]$a.instalador)
+            [void]$gr.Children.Add($t1); $k = 1
+            foreach ($cv in $cols) { $tc = New-Object Windows.Controls.TextBlock; $tc.Text = $cv; $tc.FontSize = 12; $tc.Foreground = Pincel "#B9BFD3"; $tc.TextTrimming = 'CharacterEllipsis'; $tc.Margin = '8,0,0,0'; $tc.ToolTip = $cv; [Windows.Controls.Grid]::SetColumn($tc, $k); [void]$gr.Children.Add($tc); $k++ }
+            if ($a.aviso -and $a.elegible) {
+                $sp = New-Object Windows.Controls.StackPanel; [void]$sp.Children.Add($gr)
+                $ta = New-Object Windows.Controls.TextBlock; $ta.Text = $a.aviso; $ta.FontSize = 12; $ta.TextWrapping = 'Wrap'; $ta.Foreground = Pincel "#E2BD78"; $ta.Margin = '0,2,0,0'
+                [void]$sp.Children.Add($ta); $chk.Content = $sp
+            } else { $chk.Content = $gr }
+            if (-not $a.elegible) { $chk.Opacity = 0.45; $chk.ToolTip = $a.motivo }
+            $chk.Add_Checked({ param($s, $e)
+                $ap = $s.DataContext
+                if ($ap.grupo -eq 'cliente' -and -not $estado.Cargando) {
+                    $ok = Dialogo -Titulo "LA INSTALÓ EL CLIENTE" -Texto "$($ap.nombre) ($($ap.paquete)) la instaló el cliente ($($ap.motivo)). ¿Seguro que la querés quitar?" -Tipo 'alerta' -Duenio $w `
+                        -Botones @(@{ Texto = "NO"; Valor = $false; Estilo = 'linea'; Cancelar = $true; Defecto = $true }, @{ Texto = "SÍ, QUITARLA"; Valor = $true; Estilo = 'azul' })
+                    $App.EnDialogo = $true
+                    if (-not $ok) { $s.IsChecked = $false }
+                }
+                & $actualizar })
+            $chk.Add_Unchecked({ & $actualizar })
+            $estado.Cajas += $chk
+            [void]$E.ELista.Children.Add($chk)
+        }
+    }
+    & $actualizar
+    $E.EConfirmar.Add_Click({ $estado.Listo = $true; $w.Close() })
+    $E.ENinguna.Add_Click({ foreach ($c in $estado.Cajas) { $estado.Cargando = $true; $c.IsChecked = $false }; $estado.Listo = $true; $w.Close() })
+    Preparar-Arbol $w
+    $w.Add_MouseLeftButtonDown({ param($s, $e) try { $s.DragMove() } catch {} })
+    $w.Owner = $Win
+    $App.EnDialogo = $true; $U.Velo.Visibility = 'Visible'
+    try { [void]$w.ShowDialog() } finally { $App.EnDialogo = $false; $U.Velo.Visibility = 'Collapsed' }
+    if (-not $estado.Listo) { return @() }
+    @($estado.Cajas | Where-Object { $_.IsChecked -and $_.IsEnabled } | ForEach-Object { $_.DataContext.paquete })
+}
+
 # Las preguntas del motor (las S/N de la consola) llegan como eventos y se contestan con estas ventanas.
 function Atender-Pregunta($t, $ev) {
     $d = $ev.Datos
@@ -300,6 +390,10 @@ function Atender-Pregunta($t, $ev) {
                  -Texto "Si no aparece nada: abrí la app Superuser en el box y permití 'shell' / 'com.android.shell'. Intento $($d.Intento) de $($d.Maximo)." `
                  -Lineas @("Respuesta de su: $($d.Respuesta)") -Botones $b
             Responder $t $ev ([bool]$r); return $true
+        }
+        'elegir-apps' {
+            $r = Elegir-AppsVentana $d
+            Responder $t $ev @($r); return $true
         }
         'esperar' {
             [void](Dialogo -Titulo "ESPERANDO AL CLIENTE" -Texto $d.Texto -Botones @(@{ Texto = "LISTO, TERMINÓ"; Valor = $true; Estilo = 'azul'; Defecto = $true }))

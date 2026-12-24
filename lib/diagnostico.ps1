@@ -48,6 +48,17 @@ function Escribir-Html([string]$Carpeta) {
     $juegos = Esc $D.cliente_juegos
     $cli = @($D.apps_cliente | Where-Object { $_ })
     $cliHtml = if ($cli.Count) { "<h2>Apps del cliente (no se tocan)</h2>`n<ul>`n" + (($cli | ForEach-Object { "<li>$(Esc $_.paquete)</li>" }) -join "`n") + "`n<li><i>Estas apps las instalaste vos: no se desinstalaron, no se deshabilitaron ni se ocultaron.</i></li>`n</ul>" } else { "" }
+    # Proxy: datos.json (proxy_encontrado, proxy_instalador) + proxy.txt (lo hecho) + neutralizado.txt (instalador frenado y verificado)
+    $proxyHtml = ""
+    if (@($D.proxy_encontrado | Where-Object { $_ }).Count) {
+        $leer = { param($n) $f = Join-Path $Carpeta $n; if (Test-Path $f) { Get-Content -Encoding UTF8 $f | Where-Object { $_.Trim() } } }
+        $hechoPx = @(& $leer 'proxy.txt'); $neut = @(& $leer 'neutralizado.txt')
+        $pasos = @($(if ($hechoPx.Count) { $hechoPx } else { "Todavía no se quitó. Conviene dejar el equipo desconectado de internet hasta hacerlo." })) + $neut
+        if (@($D.proxy_instalador | Where-Object { $_ }).Count -and -not $neut.Count) {
+            $pasos += "Falta frenar la parte del sistema que instaló ese software: hasta entonces puede volver a aparecer. Si no se puede frenar, recomendamos instalar un sistema (firmware) limpio o reemplazar el equipo."
+        }
+        $proxyHtml = "<h2>Se encontró software que usaba tu conexión como proxy para terceros</h2>`n<div class=`"nivel n3`">El equipo traía una app oculta que prestaba tu conexión a desconocidos: ellos podían navegar como si estuvieran en tu casa, con tu dirección de internet. Eso gasta tu conexión y lo que hicieran quedaría a nombre tuyo. No la instalaste vos: la puso un servicio que ya venía en el equipo.</div>`n<p><b>Qué se hizo</b></p>`n<ul>`n$(& $lis $pasos)`n</ul>"
+    }
     $nivelTxt = Esc $D.nivel_cliente
     $nivelCls = "n$($D.nivel)"
     $fuente = [string]$Marca.fuente_titulos
@@ -91,6 +102,8 @@ $filas
 
 <h2>Seguridad del equipo</h2>
 <div class="nivel $nivelCls">$nivelTxt</div>
+
+$proxyHtml
 
 <h2>Lo que hicimos</h2>
 <ul>
@@ -240,6 +253,11 @@ foreach ($l in $dumpPk) {
 # Apps del cliente (Play Store, Downloader, APK/adb o instaladas después de la primera configuración): no se tocan nunca.
 $infoPk = Leer-InfoPaquetes $Adb $Dev $dumpPk
 $appsCliente = @(Detectar-AppsCliente $infoPk $Kit)
+$appsFabricante = @(Detectar-AppsFabricante $infoPk $Kit)    # las instaló un servicio del box, no el cliente
+$conocidas = Leer-AppsConocidas $Kit
+# Apps proxy instaladas (bloat_conocido.txt, categoría proxy) e instaladores de sistema que siguen activos
+$proxys = @(Leer-BloatConocido $Kit | Where-Object { $_.categoria -eq 'proxy' -and $todos -contains $_.paquete } | ForEach-Object { $_.paquete })
+$instSistema = @((Leer-InstaladoresSospechosos $Kit).Keys | Where-Object { $infoPk[$_] -and $infoPk[$_].sistema -and $deshab -notcontains $_ })
 $primeraConfig = Primera-Configuracion $infoPk
 $uid2pk = @{}; foreach ($p in $pk.Values) { if ($p.uid) { if (-not $uid2pk[$p.uid]) { $uid2pk[$p.uid] = @() }; $uid2pk[$p.uid] += $p.paquete } }
 
@@ -438,6 +456,13 @@ if ($appsCliente.Count) {
         if (@($a.origen_no_oficial).Count) { Tec "      origen no oficial (solo como dato, no se toca): $(@($a.origen_no_oficial) -join '; ')" }
     }
 } else { Tec "  ninguna detectada" }
+Tec ""; Tec "PREINSTALADAS POR EL FABRICANTE (las instaló un servicio del box, no el cliente):"
+if ($appsFabricante.Count) {
+    foreach ($a in $appsFabricante) {
+        Tec ("  {0,-38} {1} | {2}" -f $a.paquete, $a.por, $(if ($a.instalada) { "instalada $($a.instalada)" } else { "fecha ?" }))
+        if ($conocidas[$a.paquete]) { $c = $conocidas[$a.paquete]; Tec "      $($c.nombre): $($c.que_es) | veredicto: $($c.veredicto)" }
+    }
+} else { Tec "  ninguna detectada" }
 Tec ""; Tec "NIVEL DE LIMPIEZA RECOMENDADO: $nivel"; $motivos | ForEach-Object { Tec "  - $_" }
 Tec ""; Tec "PAQUETES (paquete | uid | sharedUser | flags | codePath | instalado | actualizado)"; Tec ("-" * 78)
 $pk.Values | Sort-Object paquete | ForEach-Object { Tec ("{0} | {1} | {2} | {3} | {4} | {5} | {6}" -f $_.paquete, $_.uid, $_.shared, $_.flags, ($_.codePaths -join ' + '), $_.first, $_.last) }
@@ -455,6 +480,8 @@ $datos = [ordered]@{
     chip = $chip; nucleos = $nucleos; build_type = $buildType; play_store = [bool]$vendVer; servicios_google = [bool]$gmsVer; volumenes_externos = $volExt.Count
     malware_firmware = @($enFirmware)
     apps_cliente = @($appsCliente | ForEach-Object { [ordered]@{ paquete = $_.paquete; instalador = $_.instalador; por = $_.por; instalada = $_.instalada; origen_no_oficial = @($_.origen_no_oficial) } })
+    proxy_encontrado = @($proxys); proxy_instalador = @($(if ($proxys.Count) { $instSistema }))
+    apps_fabricante = @($appsFabricante | ForEach-Object { [ordered]@{ paquete = $_.paquete; instalador = $_.instalador; por = $_.por; instalada = $_.instalada; veredicto = $(if ($conocidas[$_.paquete]) { $conocidas[$_.paquete].veredicto } else { "" }) } })
     primera_configuracion = $(if ($primeraConfig) { $primeraConfig.ToString('s') } else { "" })
 }
 $datos | ConvertTo-Json -Depth 6 | Set-Content -Encoding UTF8 (Join-Path $Out "datos.json")
@@ -469,6 +496,7 @@ Write-Host "Build     : $buildType/$buildTags | root: $root | GMS: $(if ($gmsVer
 Write-Host "Widevine  : $widevine"
 Write-Host "Juegos    : $($pkJuegos.Count) apps, $($carpJuegos.Count) carpetas"
 Write-Host "Apps del cliente (no se tocan): $(if ($appsCliente.Count) { ($appsCliente | ForEach-Object { $_.paquete }) -join ', ' } else { 'ninguna detectada' })" -ForegroundColor Green
+if ($appsFabricante.Count) { Write-Host "Instaladas por servicios del box (no por el cliente): $(($appsFabricante | ForEach-Object { $_.paquete }) -join ', ')" -ForegroundColor Yellow }
 Write-Host "Señales de malware: $($hall.Count) (graves: $($graves.Count))" -ForegroundColor $(if ($graves.Count) {'Red'} else {'Green'})
 $graves | Sort-Object paquete,detalle -Unique | Select-Object -First 10 | ForEach-Object { Write-Host "  - [$($_.sev)] $($_.paquete): $($_.detalle)" -ForegroundColor Red }
 Write-Host "NIVEL RECOMENDADO: $nivel" -ForegroundColor $(switch ($nivel) { 1 {'Green'} 2 {'Yellow'} 3 {'Red'} })

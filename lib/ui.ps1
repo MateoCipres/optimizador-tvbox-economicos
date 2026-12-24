@@ -135,3 +135,61 @@ function UI-Esperar([string]$Texto) {
     if (UI-EsApp) { [void](UI-EsperarRespuesta 'esperar' ([pscustomobject]@{ Texto = $Texto })); return }
     [void](Read-Host "  $Texto")
 }
+
+# "Elegir apps": el técnico elige qué apps quitar (u ocultar en FLauncher, las de sistema).
+# $Catalogo: lista de lib\proteccion.ps1 (Armar-CatalogoApps). Devuelve la lista de paquetes elegidos.
+# Consola: lista numerada por grupos; se escriben los números separados por coma (ej. 1,3,5).
+#   Enter = lo tildado por defecto [x]; 0 = ninguna; sin teclado (entrada cortada) = ninguna.
+# App: ventana con casillas (la confirmación extra de las apps del cliente la pide la ventana).
+function UI-ElegirApps($Catalogo) {
+    if (UI-EsApp) {
+        $r = UI-EsperarRespuesta 'elegir-apps' ([pscustomobject]@{ Apps = @($Catalogo); Grupos = $script:GruposApps })
+        return @($r | Where-Object { $_ })
+    }
+    $mapa = @{}; $n = 0
+    Write-Host ""
+    Write-Host "  ELEGIR APPS: cuáles quitar (con backup del APK) u ocultar en FLauncher" -ForegroundColor Cyan
+    foreach ($g in $script:GruposApps.Keys) {
+        $items = @($Catalogo | Where-Object { $_.grupo -eq $g }); if (-not $items.Count) { continue }
+        Write-Host ""
+        Write-Host "  $($script:GruposApps[$g].ToUpper())" -ForegroundColor $(switch ($g) { 'basura' { 'Yellow' } 'iptv' { 'Magenta' } 'cliente' { 'Green' } 'protegida' { 'DarkGray' } default { 'Cyan' } })
+        foreach ($a in $items) {
+            $txt = Texto-App $a
+            if ($a.elegible) {
+                $n++; $mapa[$n] = $a
+                $acc = if ($a.accion -eq 'ocultar') { "  -> OCULTAR" } else { "" }
+                Write-Host ("   {0,3}) [{1}] {2}{3}" -f $n, $(if ($a.marcado) { 'x' } else { ' ' }), $txt, $acc)
+                if ($a.que_es) { Write-Host ("             {0}" -f $a.que_es) -ForegroundColor DarkGray }
+                if ($a.aviso) { Write-Host ("             ! {0}" -f $a.aviso) -ForegroundColor Yellow }
+            } else {
+                Write-Host ("        --  {0}  ({1})" -f $txt, $a.motivo) -ForegroundColor DarkGray
+            }
+        }
+    }
+    if (-not $mapa.Count) { Write-Host "  No hay apps para elegir."; return @() }
+    Write-Host ""
+    Write-Host "  Escribí los números separados por coma (ej. 1,3,5). Enter = lo tildado [x]. 0 = ninguna."
+    for ($i = 0; $i -lt 5; $i++) {
+        $r = Read-Host "  Apps a quitar/ocultar"
+        if ($null -eq $r) { return @() }    # entrada cortada: ninguna
+        $r = $r.Trim()
+        if ($r -eq '') { $sel = @($mapa.Values | Where-Object { $_.marcado }); break }
+        if ($r -eq '0') { return @() }
+        $nums = @($r -split '[,;\s]+' | Where-Object { $_ })
+        $malos = @($nums | Where-Object { $_ -notmatch '^\d+$' -or -not $mapa.ContainsKey([int]$_) })
+        if ($malos.Count) { Write-Host "  No entiendo: $($malos -join ', '). Usá números de la lista (1 a $n), separados por coma." -ForegroundColor Yellow; continue }
+        $sel = @($nums | ForEach-Object { $mapa[[int]$_] } | Sort-Object paquete -Unique); break
+    }
+    if ($null -eq $sel) { return @() }
+    $ok = @()
+    foreach ($a in $sel) {
+        if ($a.grupo -eq 'cliente') {
+            Write-Host ""
+            Write-Host "  [!]  $($a.nombre) ($($a.paquete)): la instaló el CLIENTE ($($a.motivo))." -ForegroundColor Yellow
+            if (-not (UI-Preguntar "La instaló el cliente. ¿Seguro que la querés quitar?" $false)) { Write-Host "       No se toca: $($a.paquete)"; continue }
+        }
+        $ok += $a.paquete
+    }
+    return $ok
+}
+

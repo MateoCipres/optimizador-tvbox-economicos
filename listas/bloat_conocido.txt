@@ -1,5 +1,8 @@
 # Apps de USUARIO basura conocidas: las ÚNICAS que optimizar.ps1 puede proponer quitar (siempre con backup del APK
-# y preguntando antes). Formato: paquete|qué es
+# y preguntando antes). Formato: paquete|qué es|categoría   (la categoría es opcional)
+#   sin categoría           -> grupo "Basura y publicidad conocida", TILDADA por defecto
+#   proxy                   -> igual (tildada), y agrega el aviso de proxy en el informe del cliente
+#   IPTV/cine precargada    -> grupo "Cine/IPTV precargada", SIN tildar: "Preguntá al cliente si la usa o la paga"
 #
 # Orden de prioridad (lib\proteccion.ps1):
 #   1. Si el paquete está por nombre EXACTO en listas\proteger.txt (pkg:) -> no se toca.
@@ -12,3 +15,14 @@
 com.master.xmessage|App de mensajes/publicidad instalada sola por el malware de sistema (com.master.accessibility)
 com.master.tv.market|Tienda china que instala apps sola (se reinstala desde /system/preinstall)
 com.android.mgstv|IPTV "Brasil IPTV" disfrazada con nombre de sistema
+#
+# Visto en TV BOX-3 (Rockchip rk322x), 2026-12-24 (las instala com.android.rockchips.netservice):
+com.core.rss|proxy: usa el internet del cliente ("RssPlayer", falso lector RSS)|proxy
+com.lssa.service|Instalador silencioso ("Assistant"): instala y desinstala apps solo; trajo el proxy
+com.soft.backup|Servicio oculto con permisos de sistema ("BackUp"): no hace copias de seguridad
+com.android.domain.rk|Servicio oculto con permisos de sistema ("Updated"), casi igual a com.soft.backup
+#
+# IPTV/cine precargada (no están en Play Store):
+com.unitvnet.tvod|UniTVnet: IPTV y películas|IPTV/cine precargada
+com.global.unitviptv|UniTV: IPTV|IPTV/cine precargada
+com.world.youcinetv|YouCine: películas y series|IPTV/cine precargada

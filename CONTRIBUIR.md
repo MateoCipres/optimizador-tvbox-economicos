@@ -38,7 +38,9 @@ Reglas para aceptar un perfil:
 
 - `listas/malware_conocido.txt`: `tipo|valor|descripción|nivel` (nivel 1 = app de usuario que se puede quitar; 2-3 = grave / de sistema, solo se informa).
 - `listas/proteger.txt`: palabras clave (`kw:`) y paquetes (`pkg:`) que nunca se tocan. Ante cualquier coincidencia, protegida.
-- `listas/bloat_conocido.txt`: `paquete|qué es`. Las **únicas** apps de usuario que se pueden proponer quitar (si no coinciden con `proteger.txt` y no las instaló el cliente).
+- `listas/bloat_conocido.txt`: `paquete|qué es|categoría` (categoría opcional: `proxy`, o `IPTV/cine precargada`, que va en grupo propio y sin tildar). Las **únicas** apps de usuario que se pueden proponer quitar (si no coinciden con `proteger.txt` y no las instaló el cliente).
+- `listas/instaladores_sospechosos.txt`: `paquete|qué es`. Servicios del box que instalan apps solos: lo que instalan va a "Preinstaladas por el fabricante", no a las del cliente. Solo clasifica, no quita nada.
+- `listas/apps_conocidas.txt`: `paquete | nombre | qué es | veredicto` (basura / IPTV precargada / útil / desconocida). Catálogo de apps ya analizadas; solo informa, no tilda ni quita.
 - `listas/firmas_oficiales.txt`: `paquete|firma` de apps oficiales, solo para marcar "origen no oficial" en el informe técnico (nunca para quitar nada).
 - **Regla de máxima prioridad:** las apps que instaló el cliente no se tocan nunca (ni desinstalar, ni deshabilitar, ni ocultar). No agregues a `bloat_conocido.txt` apps que el cliente pueda haber elegido instalar.
 - `listas/juegos_keywords.txt`: palabras que identifican juegos y emuladores.

@@ -1,0 +1,39 @@
+# Nombre visible de apps conocidas (el box no lo informa por adb sin herramientas extra).
+# Formato: paquete|Nombre. Si una app no está acá, se muestra un nombre armado con el paquete.
+com.master.xmessage|XMessage (publicidad)
+com.master.tv.market|TV Market (tienda china)
+com.android.mgstv|Brasil IPTV (disfrazada)
+com.master.accessibility|NetflixMouseL (malware de sistema)
+com.android.vending|Play Store
+com.google.android.gms|Servicios de Google Play
+com.google.android.youtube|YouTube
+com.google.android.youtube.tv|YouTube (Android TV)
+com.google.android.youtube.tvkids|YouTube Kids (Android TV)
+com.google.android.youtube.tvmusic|YouTube Music (Android TV)
+com.google.android.play.games|Play Juegos
+com.google.android.videos|Google TV / Play Películas
+com.netflix.mediaclient|Netflix
+org.smarttube.stable|SmartTube
+org.smarttube.beta|SmartTube Beta
+com.teamsmart.videomanager.tv|SmartTube
+com.liskovsoft.smarttubetv|SmartTube
+com.esaba.downloader|Downloader
+me.efesser.flauncher|FLauncher
+org.xbmc.kodi|Kodi
+org.videolan.vlc|VLC
+com.mxtech.videoplayer.ad|MX Player
+com.mxtech.videoplayer.pro|MX Player Pro
+com.disney.disneyplus|Disney+
+com.amazon.amazonvideo.livingroom|Prime Video (TV)
+com.amazon.avod.thirdpartyclient|Prime Video
+com.android.chrome|Chrome
+com.android.settings|Ajustes
+com.nj.boxui|GameBox
+com.charon.rocketfly|Clean Up
+com.droidlogic.mboxlauncher|Launcher original
+com.droidlogic.miracast|Miracast
+com.droidlogic.mediacenter|Media Center
+com.android.gallery3d|Galería
+com.android.music|Música
+tv.pluto.android|Pluto TV
+tv.twitch.android.app|Twitch

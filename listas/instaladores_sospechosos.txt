@@ -1,0 +1,12 @@
+# Servicios del box que instalan apps solos (sin que nadie lo pida).
+# Lo que instalan NO es del cliente: va al grupo "Preinstaladas por el fabricante" (sin tildar, con aviso del instalador).
+# Esta lista solo CLASIFICA: nunca se usa para quitar ni deshabilitar el instalador.
+# Además de los de esta lista, cuenta como instalador del fabricante cualquier app de SISTEMA que no sea Play Store,
+# Downloader, el instalador de paquetes ni adb (lib\proteccion.ps1), y lo que instale una app que ya vino por esa vía.
+# Formato: paquete|qué es
+#
+# Visto en GameBox Q9 Max (Amlogic S905W p212), 2026-12-16:
+com.master.accessibility|malware de sistema que instala apps solo
+# Visto en TV BOX-3 (Rockchip rk322x), 2026-12-24:
+com.android.rockchips.netservice|servicio de sistema que baja e instala apps solo apenas hay internet
+com.lssa.service|"Assistant": segundo instalador silencioso, traído por com.android.rockchips.netservice

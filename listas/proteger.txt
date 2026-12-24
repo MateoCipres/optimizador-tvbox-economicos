@@ -71,9 +71,10 @@ pkg:com.amazon.avod.thirdpartyclient
 # Flow
 kw:flow
 # YouTube (también por nombre exacto: "tv" y "play" ya no son palabras clave)
+# com.google.android.youtube.tv (el de fábrica) NO va por nombre exacto: si SmartTube está instalado se puede elegir
+# en "Preinstaladas por el fabricante"; sin SmartTube lo sigue protegiendo kw:youtube.
 kw:youtube
 pkg:com.google.android.youtube
-pkg:com.google.android.youtube.tv
 pkg:com.google.android.youtube.tvkids
 pkg:com.google.android.youtube.tvmusic
 # Play Store y apps de Google con "tv" o "play" en el nombre

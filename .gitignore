@@ -2,6 +2,8 @@
 salida/
 informes/
 backup*/
+# Análisis de apps (APK, registros y datos del box)
+analisis_apps/
 capturas/
 *.log
 log.txt

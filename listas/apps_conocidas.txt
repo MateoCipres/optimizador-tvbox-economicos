@@ -1,0 +1,16 @@
+# Catálogo de apps ya analizadas: el kit las reconoce solo en el próximo box.
+# Da nombre, descripción y veredicto en "Elegir apps". Es INFORMATIVO: no tilda ni quita nada
+# (lo que se sugiere quitar sale solo de bloat_conocido.txt).
+# Formato: paquete | nombre | qué es | veredicto
+#   veredicto: basura / IPTV precargada / útil / desconocida  (se puede agregar una nota después de ":")
+#
+# Analizadas en TV BOX-3 (Rockchip rk322x, Android 7.1.2 real), 2026-12-24:
+com.core.rss | RssPlayer | Proxy oculto: se hace pasar por lector RSS y pasa tráfico de terceros por el internet del cliente | basura: proxy, usa el internet del cliente
+com.lssa.service | Assistant | Instalador silencioso manejado por servidores remotos (tentvs.com): instala y desinstala apps solo | basura: instala apps sola
+com.soft.backup | BackUp | No hace copias de seguridad: servicio oculto con permisos de sistema para instalar y borrar apps | basura: servicio oculto con permisos de sistema
+com.android.domain.rk | Updated | Servicio oculto con permisos de sistema, casi igual a com.soft.backup; no es de Rockchip ni de Android | basura: servicio oculto con permisos de sistema
+com.android.rockchips.netservice | Netservice | Servicio de sistema que baja e instala apps solo apenas hay internet | basura: es de sistema, no se puede desinstalar
+com.unitvnet.tvod | UniTVnet | IPTV / películas (familia UniTV), no está en Play Store | IPTV precargada: preguntar al cliente antes de quitar
+com.global.unitviptv | UniTV | IPTV (familia UniTV), no está en Play Store | IPTV precargada: preguntar al cliente antes de quitar
+com.world.youcinetv | YouCine | Películas y series (misma firma que UniTV), no está en Play Store | IPTV precargada: preguntar al cliente antes de quitar
+com.ionitech.airscreen | AirScreen | Recibe pantalla del celular (AirPlay, Cast, Miracast); está en Play Store | útil: dejala si el cliente transmite desde el celular

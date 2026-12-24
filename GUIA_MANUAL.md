@@ -266,7 +266,9 @@ Es del cliente (no se toca) si:
   `com.google.android.packageinstaller` / `com.android.packageinstaller` (la instaló con un APK), o
 - se instaló DESPUÉS de la primera configuración del box (por adb o como sea). La primera
   configuración es la fecha de instalación más vieja de las apps de sistema (`firstInstallTime`).
-  Excepción: si el instalador es malware conocido (ej. `com.master.accessibility`), no la eligió el cliente.
+  Excepción: si la instaló un servicio del box (ej. `com.android.rockchips.netservice`,
+  `com.master.accessibility`; ver listas\instaladores_sospechosos.txt), no la eligió el cliente:
+  es preinstalada por el fabricante. Buscala en listas\apps_conocidas.txt y, si es IPTV, preguntale al cliente.
 
 Tampoco se tocan SmartTube, Downloader, Vertex, Kodi, VLC, MX Player, Netflix (oficial y mods),
 Disney+, Prime Video, Flow, YouTube, ni nada cuyo nombre tenga mod, player, stream, iptv, tv o play
@@ -287,6 +289,10 @@ adb shell pm uninstall NOMBRE.DEL.PAQUETE
    (com.master.xmessage, instalada por el malware de sistema).
    (com.master.tv.market y com.android.mgstv también son basura, pero tienen "tv" en el nombre:
    por la regla de proteger.txt quedan protegidas y no se sacan.)
+   Si encontrás com.core.rss ("RssPlayer"): es un proxy que usa el internet del cliente. Sacala primero, junto
+   con com.lssa.service, y avisale al cliente.
+   IPTV/cine precargada (com.unitvnet.tvod, com.global.unitviptv, com.world.youcinetv): antes de sacarla,
+   preguntale al cliente si la usa o la paga.
    Para volver atrás:  adb install NOMBRE.apk  (el del backup).
 
 B) Apps de SISTEMA: NO se desinstalan NI se deshabilitan.
