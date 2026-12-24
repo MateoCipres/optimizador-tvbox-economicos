@@ -94,6 +94,13 @@ function Escribir-Html([string]$Carpeta) {
         $fs = ($srv | ForEach-Object { "<tr><th>$(Esc $_.dominio)</th><td>$(if ($_.ip) { Esc $_.ip } else { '-' })</td><td>$(Esc $_.paquete)</td></tr>" }) -join "`n"
         $srvHtml = "<h2>Servidores para bloquear en tu router</h2>`n<p>El software que venía en el equipo se comunicaba con estos servidores. Te recomendamos bloquearlos en el router de tu casa, por nombre <b>y</b> por IP. Suele estar en la configuración del router como &quot;Filtrado&quot;, &quot;Firewall&quot; o &quot;Control parental&quot;; si no lo encontrás, pedile ayuda a tu proveedor de internet. Las IP pueden cambiar con el tiempo.</p>`n<table><thead><tr><th>Dominio</th><th>IP</th><th>Lo usaba</th></tr></thead><tbody>`n$fs`n</tbody></table>"
     }
+    # Temperatura: la de después de optimizar o, si no hay, la de antes (mediciones.json lo escribe optimizar.ps1)
+    $tempHtml = ""; $fm = Join-Path $Carpeta "mediciones.json"
+    if (Test-Path $fm) {
+        $med = Get-Content -Raw -Encoding UTF8 $fm | ConvertFrom-Json
+        $m = if ($null -ne $med.despues.TempC) { $med.despues } else { $med.antes }
+        if (Calienta $m) { $tempHtml = "<h2>Temperatura</h2>`n<div class=`"nivel n3`"><b>El equipo calienta demasiado: mejorar ventilación</b>Medimos $($m.TempC) °C sin usarlo, y no debería pasar de $TempMaxReposo °C. Así puede andar lento, trabarse y durar menos. Dejalo en un lugar abierto, sin nada encima ni pegado al televisor, y no lo tapes. Si sigue igual, traelo para revisar la disipación.</div>" }
+    }
     $niv = Textos-Nivel $D $Carpeta
     $fuentes = (@(@('Cinzel', 700, 'Cinzel-Bold'), @('Montserrat', 400, 'Montserrat-Regular'), @('Montserrat', 700, 'Montserrat-Bold')) | ForEach-Object {
         "@font-face{font-family:'$($_[0])';font-weight:$($_[1]);src:url(data:font/ttf;base64,$(B64 "marca\fuentes\$($_[2]).ttf")) format('truetype')}" }) -join "`n"
@@ -158,6 +165,8 @@ $filas
 
 <h2>Seguridad del equipo</h2>
 <div class="nivel n$($D.nivel)"><b>$(Esc $niv.Titulo)</b>$(Esc $niv.Texto)</div>
+
+$tempHtml
 
 $proxyHtml
 

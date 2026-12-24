@@ -137,7 +137,7 @@ $ModInfo = [ordered]@{
     ajustes     = @{ Fila = "Velocidad: animaciones 0.5x + hora"; Res = "Velocidad: animaciones 0.5x + hora" }
     desinstalar = @{ Fila = "Limpieza: apps basura"; Res = "Limpieza de apps basura" }
     smarttube   = @{ Fila = "SmartTube"; Res = "SmartTube instalado" }
-    flauncher   = @{ Fila = "FLauncher + fondo"; Res = "FLauncher + fondo · animación desactivada" }
+    flauncher   = @{ Fila = "FLauncher + fondo"; Res = "FLauncher" }
     arranque    = @{ Fila = "Arranque sin video (root)"; Res = "Arranque sin video" }
     reinicio    = @{ Fila = "Reinicio y verificación"; Res = "Reinicio y verificación" }
 }
@@ -670,7 +670,7 @@ function Mostrar-Plan($t, $ev) {
         $r2 = New-Object Windows.Documents.Run " · $($m.Desc)"; $r2.Foreground = Pincel "#B9BFD3"; $tb.Inlines.Add($r2)
         if ($m.Apps) { $tb.ToolTip = (@($m.Apps) -join "`n") }
         $tag = New-Object Windows.Controls.TextBlock; $tag.Text = $m.Tag; $tag.FontSize = 11; $tag.Margin = '12,0,0,0'; $tag.VerticalAlignment = 'Center'
-        $tag.Foreground = Pincel $(switch ($m.Tag) { 'RECOMENDADO' { "#3DDC84" } 'ROOT' { "#E2BD78" } default { "#B9BFD3" } })
+        $tag.Foreground = Pincel $(switch ($m.Tag) { 'RECOMENDADO' { "#3DDC84" } 'ROOT' { "#E2BD78" } 'NO RECOMENDADO' { "#FF8A8E" } default { "#B9BFD3" } })
         [Windows.Controls.Grid]::SetColumn($tag, 1); [void]$g.Children.Add($tb); [void]$g.Children.Add($tag)
         $chk.Content = $g
         $chk.Add_Checked({ Contar-Elegidos }); $chk.Add_Unchecked({ Contar-Elegidos })
@@ -751,7 +751,7 @@ function Armar-Resultado {
     $bd = if ($null -ne $App.BasuraDespues) { $App.BasuraDespues } elseif ($e -and $e.mediciones) { $e.mediciones.apps_basura_despues } else { $null }
     $U.AntesDespues.Children.Clear()
     $v = { param($x, $suf) if ($null -ne $x -and "$x" -ne '') { "$x$suf" } else { "—" } }
-    Tarjeta-AD "TEMPERATURA EN REPOSO" (& $v $antes.TempC " °C") (& $v $despues.TempC " °C") $false
+    Tarjeta-AD "TEMPERATURA EN REPOSO" (& $v $antes.TempC " °C") (& $v $despues.TempC " °C") $false $(if (Calienta $despues) { "Calienta demasiado: mejorar ventilación" }) "#FF8A8E"
     Tarjeta-AD "CPU EN REPOSO" (& $v $antes.CpuPct " %") (& $v $despues.CpuPct " %") $false $(if (Texto-ProcesoTop $despues) { "Más consume: $(Texto-ProcesoTop $despues)" })
     Tarjeta-AD "RAM LIBRE" (& $v $antes.RamLibreMb " MB") (& $v $despues.RamLibreMb " MB") $false
     Tarjeta-AD "APPS BASURA" (& $v $ba "") (& $v $bd "") ($null -ne $bd -and [int]$bd -eq 0)
@@ -764,15 +764,18 @@ function Armar-Resultado {
         if (-not $pasos.Count -and ($App.Elegidos -notcontains $id -or $id -eq 'reinicio')) { continue }
         $st = Estado-Modulo $id
         $tot++
-        $txt = $ModInfo[$id].Res
+        $txt = $ModInfo[$id].Res; $ojo = $false
         $det = @($pasos | Where-Object { $_.Estado -eq 'FALLÓ' } | ForEach-Object { "$($_.Nombre): $($_.Error)" })
         if ($id -eq 'desinstalar') { $q = @($pasos | Where-Object { $_.Estado -eq 'OK' }).Count; if ($q) { $txt = "Limpieza: $q app$(if ($q -ne 1) {'s'}) quitada$(if ($q -ne 1) {'s'}) (backup guardado)" } }
+        elseif ($id -eq 'flauncher' -and $st -eq 'LISTO') {      # solo se afirma lo que quedó comprobado en el box
+            if ($App.Pasos['flauncher_resaltado'].Estado -eq 'OK') { $txt += " · animación desactivada (comprobado)" } else { $ojo = $true; $txt += " · la animación sigue PRENDIDA: apagala a mano (engranaje de FLauncher)" }
+        }
         elseif ($id -in 'ajustes', 'reinicio' -and @($pasos | Where-Object { $_.Detalle }).Count -and $st -ne 'FALLÓ') { $txt += " · " + ((@($pasos | Where-Object { $_.Detalle } | ForEach-Object { $_.Detalle }) | Select-Object -First 1)) }
         $fila = New-Object Windows.Controls.Grid; $fila.Margin = '0,0,0,0'
         foreach ($w in '*', 'Auto') { $c = New-Object Windows.Controls.ColumnDefinition; $c.Width = $w; $fila.ColumnDefinitions.Add($c) }
         $panel = New-Object Windows.Controls.StackPanel
         switch ($st) {
-            'LISTO'  { $ok++; $l = Linea-Terminal 'OK' $txt $panel 13 }
+            'LISTO'  { $ok++; $l = Linea-Terminal $(if ($ojo) { 'AVISO' } else { 'OK' }) $txt $panel 13 }
             'FALLÓ'  { $fallas++; $l = Linea-Terminal 'MAL' "$txt$(if ($det.Count) { ': ' + ($det -join ' | ') })" $panel 13 }
             default  { $l = Linea-Terminal 'INFO' "[--] $txt · salteado" $panel 13 }
         }
@@ -794,7 +797,7 @@ function Armar-Resultado {
     $U.BtnRestaurar.IsEnabled = $App.Rest -and (Test-Path $App.Rest)
     $U.BtnDesactivar.IsEnabled = $App.Depuracion; Set-Texto $U.BtnDesactivarTexto $(if ($App.Depuracion) { "DESACTIVAR DEPURACIÓN" } else { "DEPURACIÓN DESACTIVADA ✓" })
 }
-function Tarjeta-AD([string]$titulo, [string]$a, [string]$d, [bool]$verde, [string]$nota = "") {
+function Tarjeta-AD([string]$titulo, [string]$a, [string]$d, [bool]$verde, [string]$nota = "", [string]$notaColor = "#D2A75A") {
     $b = New-Object Windows.Controls.Border; $b.Tag = 'cut:tl:16'; $b.BorderBrush = Pincel "#991944F1"; $b.BorderThickness = 1; $b.Background = Pincel "#8C0B1A4A"; $b.Padding = '20,18'; $b.Margin = '7'
     $sp = New-Object Windows.Controls.StackPanel
     $t = New-Object Windows.Controls.TextBlock; $t.Text = $titulo; $t.FontSize = 12; $t.FontWeight = 'Bold'; $t.Foreground = Pincel "#B9BFD3"; $t.Tag = 'ls:2'; Espaciar $t
@@ -804,7 +807,7 @@ function Tarjeta-AD([string]$titulo, [string]$a, [string]$d, [bool]$verde, [stri
     $r3 = New-Object Windows.Documents.Run $d; $r3.FontSize = 40; $r3.FontFamily = $Recursos["FMontX"]; if ($verde) { $r3.Foreground = Pincel "#3DDC84" }
     $fila.Inlines.Add($r1); $fila.Inlines.Add($r2); $fila.Inlines.Add($r3)
     [void]$sp.Children.Add($t); [void]$sp.Children.Add($fila)
-    if ($nota) { $n = New-Object Windows.Controls.TextBlock; $n.Text = $nota; $n.FontSize = 12; $n.TextWrapping = 'Wrap'; $n.Margin = '0,6,0,0'; $n.Foreground = Pincel "#D2A75A"; [void]$sp.Children.Add($n) }
+    if ($nota) { $n = New-Object Windows.Controls.TextBlock; $n.Text = $nota; $n.FontSize = 12; $n.TextWrapping = 'Wrap'; $n.Margin = '0,6,0,0'; $n.Foreground = Pincel $notaColor; [void]$sp.Children.Add($n) }
     $b.Child = $sp
     $b.Add_SizeChanged({ param($s, $e) Clip-Cortes $s })
     [void]$U.AntesDespues.Children.Add($b)

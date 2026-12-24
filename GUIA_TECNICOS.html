@@ -156,7 +156,7 @@ footer{text-align:center;color:var(--gris);font-size:14px;padding:26px 10px;bord
 
 <div class="card aviso">
 <h3>Box desconocido = MODO SEGURO</h3>
-<p>Si el box no está en la lista de perfiles, el programa solo hace lo básico y seguro: diagnóstico, ajustes, quitar apps basura conocidas (solo las de <code>listas\bloat_conocido.txt</code>), SmartTube y FLauncher (opcional), sin usar root ni cambios avanzados.</p>
+<p>Si el box no está en la lista de perfiles, el programa solo hace lo básico y seguro: diagnóstico, ajustes, quitar apps basura conocidas (solo las de <code>listas\bloat_conocido.txt</code>), SmartTube y FLauncher (opcional), sin cambios avanzados. El root, si el box lo tiene, solo se usa para apagar la animación de FLauncher.</p>
 <p>Además genera <b>para_crear_perfil.zip</b> dentro de la carpeta <code>salida</code>. <b>Mandá ese archivo</b> a quien mantiene el proyecto (ver CONTRIBUIR.md) para que se agregue el perfil de ese box.</p>
 </div>
 
@@ -260,7 +260,8 @@ Aceptá el cartel de Superuser si aparece y volvé a conectar desde la PC.</li>
 <tr><td class="ok">Sin la animación</td><td>5 %</td><td><b>65 °C</b> promedio, 69 °C máximo</td></tr>
 </table>
 <ul>
-<li>En boxes con <b>root</b>, el programa la desactiva solo.</li>
+<li>En boxes con <b>root</b>, el programa la desactiva solo y comprueba que quedó apagada. Si no quedó, marca <b>FALLÓ</b> y se puede reintentar.</li>
+<li>Si el box pasa de <b>85 °C en reposo</b>, el programa avisa en rojo, no recomienda FLauncher y lo pone en el informe del cliente.</li>
 <li>Si no hay root, el programa te avisa: en FLauncher entrá al <b>engranaje (Ajustes)</b> y desactivá la <b>animación de resaltado</b> (<i>App highlight animation</i>).</li>
 <li>Sin la animación la app elegida igual se agranda y se aclara: se sigue viendo dónde estás.</li>
 </ul>

@@ -1,5 +1,9 @@
 ﻿# Lectura de RAM, temperatura y CPU del box (solo lectura). La usan comun.ps1 y diagnostico.ps1.
 
+# Temperatura máxima en reposo. Si se pasa: aviso en rojo, no se recomienda FLauncher y sale en el informe del cliente.
+$TempMaxReposo = 85
+function Calienta($m) { $null -ne $m -and $null -ne $m.TempC -and [double]$m.TempC -gt $TempMaxReposo }
+
 # RAM física en MB. MemTotal puede venir falseado por el firmware (un TV BOX-3 decía 512 GB), así que se usa:
 #   1) los bloques "System RAM" de /proc/iomem; 2) las páginas presentes de /proc/zoneinfo; 3) free (sysinfo).
 # La RAM no siempre empieza en la dirección 0 (Rockchip rk322x: 0x60000000): se suma el TAMAÑO de los bloques, no la

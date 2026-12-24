@@ -174,7 +174,7 @@ optimizar.bat 192.168.1.50 --modo-seguro                 ignora los perfiles: so
 optimizar.bat 192.168.1.50 --caja-android "Android 12" --caja-ram "4 GB" --caja-almacenamiento "64 GB"
 ```
 
-Sin `--perfil`, el programa busca solo un perfil que coincida con el box. Si no encuentra ninguno usa el **modo seguro** (diagnóstico, ajustes, apps basura de usuario conocidas, SmartTube y FLauncher opcional; nada de root) y genera `para_crear_perfil.zip` para que se pueda crear el perfil (ver [CONTRIBUIR.md](CONTRIBUIR.md)).
+Sin `--perfil`, el programa busca solo un perfil que coincida con el box. Si no encuentra ninguno usa el **modo seguro** (diagnóstico, ajustes, apps basura de usuario conocidas, SmartTube y FLauncher opcional; el root solo se usa, si el box lo tiene, para apagar la animación de FLauncher) y genera `para_crear_perfil.zip` para que se pueda crear el perfil (ver [CONTRIBUIR.md](CONTRIBUIR.md)).
 
 ### Niveles del diagnóstico
 
@@ -235,7 +235,8 @@ La **animación de resaltado** de FLauncher (el borde brillante animado) redibuj
 | Con la animación (por defecto) | 78 % (el kernel apagó 2 de 4 núcleos por calor) | 87 °C promedio, 89 °C máx. |
 | Sin la animación | 5 % | 65 °C promedio, 69 °C máx. |
 
-- Con root, `optimizar.ps1` la desactiva solo (`flutter.app_highlight_animation_enabled=false`). Sin root, avisa al técnico para que la apague a mano: engranaje de FLauncher → *App highlight animation*.
+- Con root, `optimizar.ps1` la desactiva solo (`flutter.app_highlight_animation_enabled=false`), la vuelve a leer con FLauncher abierto y después de reiniciar, y si no quedó en `false` marca FALLÓ para reintentar. Sin root, avisa al técnico para que la apague a mano: engranaje de FLauncher → *App highlight animation*.
+- **Más de 85 °C en reposo**: el programa avisa en rojo, no recomienda FLauncher y lo pone en el informe del cliente ("El equipo calienta demasiado: mejorar ventilación").
 - **Medí antes y después**: 2 minutos quieto en el menú y Herramientas → 8 (Estado). Para el CPU: `herramientas\platform-tools\adb.exe -s IP:5555 shell top -n 1 -m 5`.
 - Recomendá un **alargue HDMI** para que el stick no quede pegado a la TV (la parte de atrás de la TV también calienta).
 

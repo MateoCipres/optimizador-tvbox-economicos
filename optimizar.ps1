@@ -74,6 +74,7 @@ if ($Ip -match '^(.+):(\d+)$') { $Ip = $Matches[1]; $Puerto = [int]$Matches[2] }
 # ---------------------------------------------------------------- herramientas y marca
 . (Join-Path $Raiz "lib\comun.ps1")
 . (Join-Path $Raiz "lib\estado.ps1")
+. (Join-Path $Raiz "lib\flauncher.ps1")
 . (Join-Path $Raiz "lib\proteccion.ps1")
 $Adb = Buscar-Adb
 $ApkSmartTube = Join-Path $Raiz "herramientas\apks\smarttube.apk"
@@ -222,6 +223,10 @@ else {
     Info ("Medición inicial: temperatura {0}, CPU en reposo {1}, RAM libre {2}." -f $(if ($null -ne $MedAntes.TempC) { "$($MedAntes.TempC) °C" } else { "(no informa)" }), $(if ($null -ne $MedAntes.CpuPct) { "$($MedAntes.CpuPct) %" } else { "?" }), $(if ($MedAntes.RamLibreMb) { "$($MedAntes.RamLibreMb) MB" } else { "?" }))
 }
 UI-Evento 'medicion' ([pscustomobject]@{ Cuando = 'antes'; Datos = $MedAntes })
+$Caliente = Calienta $MedAntes; $resaltadoOk = $false
+if ($Caliente) { Mal "EL EQUIPO CALIENTA DEMASIADO: $($MedAntes.TempC) °C en reposo (máximo aconsejado: $TempMaxReposo °C). Mejorá la ventilación. No se recomienda instalar FLauncher." }
+# Las mediciones van también a la carpeta del informe del cliente.
+function Guardar-Mediciones($despues) { [pscustomobject]@{ antes = $MedAntes; despues = $despues } | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 (Join-Path $Informe "mediciones.json") }
 
 # ---------------------------------------------------------------- carpeta de salida (en un reintento, la misma de esa corrida)
 $modelo = Sh "getprop ro.product.model"; if (-not $modelo) { $modelo = "box" }
@@ -240,6 +245,7 @@ if (-not $Reintento) {
     $diag = & (Join-Path $Raiz "lib\diagnostico.ps1") -Ip $Ip -Puerto $Puerto -Salida (Join-Path $Out "informe") -CajaAndroid $CajaAndroid -CajaRam $CajaRam -CajaAlmacenamiento $CajaAlm | Select-Object -Last 1
     if (-not $diag -or -not $diag.Carpeta) { Mal "El diagnóstico falló. No se hizo ningún cambio."; Salir 1 }
     $Informe = $diag.Carpeta
+    if ($Caliente) { Guardar-Mediciones $null; & (Join-Path $Raiz "lib\diagnostico.ps1") -RegenerarHtml $Informe | Out-Null }
     Ok "Informe técnico y del cliente en: $Informe"
     UI-Evento 'diagnostico' ([pscustomobject]@{ Informe = $Informe; Carpeta = $Out })
 
@@ -287,7 +293,7 @@ if (-not $Reintento) {
     else {
         Aviso "Este box no coincide con ningún perfil conocido: se usa el MODO SEGURO."
         Info "Modo seguro = diagnóstico, ajustes, quitar apps basura de usuario conocidas, SmartTube y FLauncher (opcional)."
-        Info "Nada de root ni cambios avanzados."
+        Info "Nada de cambios avanzados. El root, si el box lo tiene, solo se usa para apagar la animación de FLauncher."
         $zip = Join-Path $Out $Marca.paquete_perfil
         # Copia sin la IP de la red de la casa/local antes de comprimir (privacidad)
         $tmpZ = Join-Path $env:TEMP "perfil_$([guid]::NewGuid().ToString('N'))"; New-Item -ItemType Directory $tmpZ | Out-Null
@@ -418,7 +424,7 @@ if (-not $Reintento) {
     Info "2. Elegir apps: $($aDesinstalar.Count) basura conocida sugerida$(if ($aDesinstalar.Count -ne 1) {'s'}) para quitar (con backup del APK); $nEleg apps para elegir en total."
     if ($AppsCliente.Count) { Info "   Apps del cliente (sin tildar; si se eligen, piden confirmación): $(($AppsCliente | ForEach-Object { $_.paquete }) -join ', ')" }
     Info "3. Instalar SmartTube (YouTube sin publicidad): $(if ($smartOk) {'opcional'} elseif ($todos -contains 'org.smarttube.stable') {'ya está instalado'} else {'no disponible (falta el APK en herramientas)'})"
-    Info "4. Instalar FLauncher (launcher alternativo con fondo propio): $(if ($flOk) {'opcional'} else {'no disponible'})"
+    Info "4. Instalar FLauncher (launcher alternativo con fondo propio): $(if (-not $flOk) {'no disponible'} elseif ($Caliente) {"NO RECOMENDADO, el equipo está a $($MedAntes.TempC) °C"} else {'opcional'})"
     if ($ocultar.Count) { Info "     y ocultar en FLauncher (sugeridas): $(($ocultar | ForEach-Object { $_.paquete }) -join ', ')" }
     if ($localProp) { Info "5. Quitar el video/animación de arranque con /data/local.prop (reversible)." }
     Info "Al final: reinicio y verificación. Todo queda en: $Out"
@@ -428,7 +434,7 @@ if (-not $Reintento) {
             [pscustomobject]@{ Id = 'ajustes'; Nombre = 'Velocidad'; Desc = "animaciones $($ajustes.animaciones)x, hora y zona automáticas"; Tag = 'RECOMENDADO'; Marcado = $true; Disponible = $true; Motivo = '' }
             [pscustomobject]@{ Id = 'desinstalar'; Nombre = 'Elegir apps'; Desc = $(if ($aDesinstalar.Count) { "$($aDesinstalar.Count) basura sugerida$(if ($aDesinstalar.Count -ne 1) {'s'}) · elegís cuáles quitar" } elseif ($nEleg) { "no hay basura conocida · podés elegir" } else { "no hay apps para elegir" }); Tag = 'RECOMENDADO'; Marcado = [bool]$aDesinstalar.Count; Disponible = [bool]$nEleg; Motivo = ''; Apps = @($aDesinstalar | ForEach-Object { "$($_.paquete): $($_.que_es)" }) }
             [pscustomobject]@{ Id = 'smarttube'; Nombre = 'SmartTube'; Desc = $(if ($smartOk) { "YouTube liviano para TV" } elseif ($todos -contains 'org.smarttube.stable') { "ya está instalado" } else { "falta el APK (descargas.bat)" }); Tag = 'RECOMENDADO'; Marcado = $smartOk; Disponible = $smartOk; Motivo = '' }
-            [pscustomobject]@{ Id = 'flauncher'; Nombre = 'FLauncher + fondo'; Desc = $(if ($flOk) { "sin la animación que recalienta" } else { "falta el APK (descargas.bat)" }); Tag = 'OPCIONAL'; Marcado = $false; Disponible = $flOk; Motivo = '' }
+            [pscustomobject]@{ Id = 'flauncher'; Nombre = 'FLauncher + fondo'; Desc = $(if (-not $flOk) { "falta el APK (descargas.bat)" } elseif ($Caliente) { "a $($MedAntes.TempC) °C: primero, ventilación" } else { "menú liviano con fondo propio" }); Tag = $(if ($Caliente) { 'NO RECOMENDADO' } else { 'OPCIONAL' }); Marcado = $false; Disponible = $flOk; Motivo = '' }
             [pscustomobject]@{ Id = 'arranque'; Nombre = 'Arranque sin video'; Desc = $(if ($localProp) { "necesita root, reversible" } elseif ($tieneRoot) { "no aplica en este box" } else { "necesita root y perfil del box" }); Tag = 'ROOT'; Marcado = $localProp; Disponible = $localProp; Motivo = '' }
         )
         $resp = UI-EsperarRespuesta 'plan' ([pscustomobject]@{ Informe = $Informe; Carpeta = $Out; Perfil = $(if ($Perfil) { $Perfil.nombre } else { "" }); Seguro = $Seguro; Modulos = $mods; Box = $IdBox; Ip = $Ip; AppsCliente = @($AppsCliente | ForEach-Object { $_.paquete }) })
@@ -641,7 +647,7 @@ if ($flTodo -or $flSub.Count) {
         else {
             Info "El launcher original NO se desinstala: queda en el box y se puede volver con restaurar.bat."
             $yaFl = $todos -contains 'me.efesser.flauncher'
-            if (Preguntar "¿$(if ($yaFl) {'Configurar'} else {'Instalar'}) FLauncher y ponerlo como pantalla de inicio?") {
+            if (Preguntar "$(if ($Caliente) {"NO RECOMENDADO: el equipo está a $($MedAntes.TempC) °C en reposo. "})¿$(if ($yaFl) {'Configurar'} else {'Instalar'}) FLauncher y ponerlo como pantalla de inicio?") {
                 $instOk = $true
                 if (-not $yaFl) {
                     $r = (& $Adb -s $Dev install $ApkFLauncher 2>&1 | Out-String).Trim()
@@ -670,7 +676,7 @@ if ($flTodo -or $flSub.Count) {
         # Reintento de ajustes sueltos de FLauncher (ya instalado)
         $nombres = ($flSub | ForEach-Object { (Nombre-Paso $_) -replace '^FLauncher: ', '' }) -join ', '
         if (-not ($todos -contains 'me.efesser.flauncher')) { Mal "FLauncher no está instalado en el box: no se pueden reintentar sus ajustes."; foreach ($s in $flSub) { Marcar $s 'FALLÓ' "" "FLauncher no está instalado" } }
-        elseif (Preguntar "¿Reintentar en FLauncher: $nombres?") { $flSigue = $true }
+        elseif (Preguntar "¿Reintentar en FLauncher: $($nombres)?") { $flSigue = $true }
         else { foreach ($s in $flSub) { Marcar $s 'SALTEADO' "respondiste N" } }
     }
 
@@ -679,25 +685,17 @@ if ($flTodo -or $flSub.Count) {
         # (probado en Amlogic S905W) usa 55-90 % de un núcleo con el menú quieto y lleva el CPU a 85-89 °C.
         # Desactivada: 1-3 % de CPU y ~65 °C. También se apagan la analítica y los informes de errores de FLauncher.
         if (SubPasoFl 'flauncher_resaltado') {
-            $prefsFl = "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>`n<map>`n    <boolean name=`"flutter.app_highlight_animation_enabled`" value=`"false`" />`n    <boolean name=`"flutter.analytics_enabled`" value=`"false`" />`n    <boolean name=`"flutter.crash_reports_enabled`" value=`"false`" />`n</map>`n"
-            if ($tieneRoot) {
-                $tmpP = Join-Path $env:TEMP "fsp_$([guid]::NewGuid().ToString('N')).xml"; [IO.File]::WriteAllText($tmpP, $prefsFl)
-                & $Adb -s $Dev push $tmpP /data/local/tmp/fsp.xml *> $null; Remove-Item $tmpP
-                $r = Root @(
-                    "am force-stop me.efesser.flauncher",
-                    "D=/data/data/me.efesser.flauncher/shared_prefs; U=`$(stat -c %u /data/data/me.efesser.flauncher)",
-                    "mkdir -p `$D && cp /data/local/tmp/fsp.xml `$D/FlutterSharedPreferences.xml && chown -R `$U:`$U `$D && chmod 660 `$D/FlutterSharedPreferences.xml || exit 1",
-                    "restorecon -R `$D", "rm -f /data/local/tmp/fsp.xml")
-                # Verificación: leer el archivo que quedó
-                $v = Root @("cat /data/data/me.efesser.flauncher/shared_prefs/FlutterSharedPreferences.xml")
-                if ($r.Ok -and $v.Salida -match 'app_highlight_animation_enabled" value="false"') { Ok "Animación de resaltado de FLauncher desactivada (evita que el box se recaliente)."; Marcar 'flauncher_resaltado' 'OK' }
+            # Sin perfil (modo seguro) el root no se usa para nada más: solo para esto, que es un ajuste de la propia app FLauncher.
+            $rootFl = $tieneRoot
+            if (-not $rootFl -and $Seguro -and $diag.Root -and -not $rootNegado) { $rootFl = Confirmar-Root $Adb $Dev; if (-not $rootFl) { $rootNegado = $true } }
+            if ($rootFl) {
+                $e = Apagar-ResaltadoFl $Adb $Dev ([string]$diag.Launcher)
+                if (-not $e) { Ok "Animación de resaltado de FLauncher desactivada y comprobada en el box."; Marcar 'flauncher_resaltado' 'OK' "comprobada con FLauncher abierto"; $resaltadoOk = $true }
                 else {
-                    $e = Texto-Error $(if (-not $r.Ok) { $r } else { $v })
-                    Mal "No pude desactivar la animación de resaltado: $e"
+                    Mal "La animación de resaltado sigue PRENDIDA: $e"
                     Aviso "Hacelo a mano: en FLauncher, engranaje (Ajustes) > DESACTIVAR la animación de resaltado (App highlight animation)."
                     Marcar 'flauncher_resaltado' 'FALLÓ' "" $e
                 }
-                Sh "input keyevent KEYCODE_HOME" | Out-Null
             } else {
                 Aviso "IMPORTANTE: en FLauncher entrá al engranaje (Ajustes) y DESACTIVÁ la animación de resaltado de apps (App highlight animation)."
                 Info "Si no, FLauncher usa mucho CPU con el menú quieto y el box se calienta."
@@ -810,6 +808,11 @@ if ((-not $Reintento) -or (Paso 'reinicio') -or $lpAplicado) {
             $nuevas = @($ahora | Where-Object { $AntesCambios -notcontains $_ -and $todos -notcontains $_ -and $_ -notin 'org.smarttube.stable','me.efesser.flauncher' })
             if ($nuevas.Count) { $t = "Apps nuevas que se instalaron solas: $(($nuevas | ForEach-Object { Origen-App $_ }) -join '; ')"; Aviso $t; $notas += $t }
             if ($lpAplicado) { if ((Sh "getprop service.bootvideo") -eq "0") { Ok "Animación de arranque desactivada." } else { $t = "La animación de arranque sigue activa en este box."; Aviso $t; $notas += $t } }
+            if ($resaltadoOk) {      # ¿siguió apagada después de reiniciar?
+                $v = Leer-ResaltadoFl $Adb $Dev
+                if ($v -eq 'false') { Ok "La animación de resaltado de FLauncher sigue desactivada después de reiniciar." }
+                else { $t = "la preferencia no se mantuvo después de reiniciar (quedó: $v)"; Mal "Animación de resaltado de FLauncher: $t"; Marcar 'flauncher_resaltado' 'FALLÓ' "" $t }
+            }
             Info "Ahora probá con el control: el menú de juegos, abrir un juego, SmartTube y Netflix."
             Marcar 'reinicio' 'OK' ($notas -join ' | ')
         } else { Mal "El box no terminó de arrancar en 3 minutos. Esperá un poco más; si no arranca, ejecutá restaurar.bat cuando vuelva."; Marcar 'reinicio' 'FALLÓ' "" "el box no terminó de arrancar en 3 minutos" }
@@ -840,7 +843,11 @@ if ((Probar-Conexion $Adb $Ip $Puerto 20) -eq 'ok') {
     Info "Antes  : $(& $fmt $MedAntes)"
     Info "Después: $(& $fmt $MedDespues)"
     if (Texto-ProcesoTop $MedDespues) { Info "El proceso que más CPU usa: $(Texto-ProcesoTop $MedDespues)." }
-    if ($null -ne $MedDespues.TempC -and $MedDespues.TempC -ge 85) { Aviso "El box está MUY CALIENTE ($($MedDespues.TempC) °C): revisá la ventilación." }
+    Guardar-Mediciones $MedDespues
+    if (Calienta $MedDespues) {
+        Mal "EL EQUIPO CALIENTA DEMASIADO: $($MedDespues.TempC) °C en reposo (máximo aconsejado: $TempMaxReposo °C). Mejorá la ventilación."
+        if ("$(Texto-ProcesoTop $MedDespues)" -match 'flauncher') { Mal "FLauncher es lo que más CPU usa: conviene volver al launcher original (restaurar.bat)." }
+    }
     if ($Estado) {
         if (-not $Estado.mediciones) { $Estado | Add-Member -NotePropertyName mediciones -NotePropertyValue ([pscustomobject]@{ antes = $MedAntes; despues = $null; apps_basura_antes = $basuraTotal.Count; apps_basura_despues = $null }) -Force }
         $Estado.mediciones.despues = $MedDespues; $Estado.mediciones.apps_basura_despues = $basuraDespues
